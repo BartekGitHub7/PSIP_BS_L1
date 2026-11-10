@@ -36,6 +36,8 @@ $arguments = @(
     '--collect-all', 'psycopg_binary', '--collect-all', 'shapely',
     '--collect-submodules', 'mapbox_vector_tile',
     '--copy-metadata', 'mapbox-vector-tile',
+    '--paths', $projectRoot,
+    '--add-data', ((Join-Path $projectRoot 'app/iop_config.json') + ';app'),
     '--hidden-import', 'matplotlib.backends.backend_agg', $entryPoint
 )
 & $python @arguments

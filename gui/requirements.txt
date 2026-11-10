@@ -3,3 +3,5 @@ mapbox-vector-tile>=2.2,<3
 shapely>=2,<3
 matplotlib>=3.8,<4
 Pillow>=10,<13
+pyproj>=3.6,<4
+pyshp>=2.3,<4
