@@ -2,21 +2,21 @@
 
 ## Przygotowanie
 
-1. Otwórz istniejący lokalny folder repozytorium na gałęzi `env-test`, sprawdzonej na commicie `3394d20`. Ten wariant ma narzędzia mapy. Stan gałęzi i baz opisuje [STATUS.md](STATUS.md).
-2. Uruchom Docker Desktop. W PowerShell sprawdź, czy istniejący TEST przyjmuje połączenia.
+1. Otwórz katalog repozytorium z aktualną gałęzią `main`. Ma narzędzia mapy i gotową bazę lokalną. Stan gałęzi i baz opisuje [STATUS.md](STATUS.md).
+2. Uruchom Docker Desktop. W PowerShell sprawdź, czy istniejąca baza main przyjmuje połączenia.
 
    ```powershell
-   docker exec remote-db-env-test-postgis-1 pg_isready -U psip -d psip
+   docker exec remote-db-main-postgis-1 pg_isready -U psip -d psip
    ```
 
-   Jeśli istniejący kontener jest zatrzymany, użyj `docker start remote-db-env-test-postgis-1` i powtórz sprawdzenie.
+   Jeśli istniejący kontener jest zatrzymany, użyj `docker start remote-db-main-postgis-1` i powtórz sprawdzenie.
 3. Uruchom sprawdzony kod ze źródeł. W razie braku środowiska skorzystaj z [instrukcji instalacji](GUI.md).
 
    ```powershell
    .\.venv-gui\Scripts\python.exe gui/main.py
    ```
 
-4. Wybierz **Zaloguj do PostGIS**, ustaw `localhost:5444`, bazę i użytkownika `psip`. Hasło wpisz przed udostępnieniem ekranu. Po połączeniu powinna pojawić się R8.
+4. Wybierz **Zaloguj do PostGIS**, ustaw `localhost:5446`, bazę i użytkownika `psip`. Hasło wpisz przed udostępnieniem ekranu. Po połączeniu powinna pojawić się R8.
 
 ## Pokaz w 3–5 minut
 
@@ -29,6 +29,6 @@ IOP to ciągły wskaźnik porównawczy oparty na pokryciu terenu, hydrografii, d
 
 ## Wariant awaryjny
 
-- Gdy TEST jest niedostępny, a QA odpowiada, w kodzie z env-test wpisz port 5445 i użyj hasła QA. Zapisany IOP jest w QA, ale tło BDOT wymaga odrębnych danych.
+- Gdy port 5446 jest niedostępny, użyj TEST na 5444 z hasłem TEST. QA na 5445 też ma zapisany IOP, lecz bez surowych warstw tła BDOT.
 - Bez PostGIS zademonstruj **Wczytaj SHP** na `data/powiat.shp` i pomiar. Taki pokaz obejmuje funkcje lokalne. Mapa IOP wymaga geometrii z bazy także przy podglądzie CSV.
 - Przed pokazem możesz zachować PDF lub zrzut działającej mapy. Pokaz korzysta z gotowych danych. Import, migracja i `--write` nie są etapami startu.

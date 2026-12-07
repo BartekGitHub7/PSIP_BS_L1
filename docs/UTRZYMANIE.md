@@ -40,7 +40,7 @@ Przed zapisem sprawdź `git diff` i `git status`. Konta i hasła pobiera runner 
 | Objaw | Co sprawdzić |
 |---|---|
 | Brak połączenia | Docker Desktop, kontener i port 5444 dla TEST, 5445 dla QA. |
-| Szare heksagony | Wybrane źródło, obecność kolumny i liczbę gotowych wyników. Audytowana baza main ma same geometrie H3. |
-| Brak tła BDOT w QA | QA otrzymało agregaty. Surowe tabele BDOT znajdują się w TEST. |
+| Szare heksagony | Wybrane źródło, obecność kolumny i liczbę gotowych wyników. Po przygotowaniu pokazu baza main ma zapisane wyniki. Sprawdź port i wybrane źródło. |
+| Brak tła BDOT w QA | QA otrzymało agregaty. Surowe tabele BDOT znajdują się w TEST i main. |
 | Odrzucony dry-run | Odcisk i dane bazy muszą pasować do raportu. Wygeneruj nowy podgląd do nowego katalogu. |
 | Okno ma stare przyciski | Sprawdź gałąź i uruchom kod bezpośrednio. Launcher wybiera EXE jako pierwsze. |
