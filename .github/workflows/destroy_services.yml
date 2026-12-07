@@ -22,10 +22,16 @@ on:
 permissions:
   contents: read
 
+# Ręczne usunięcie nie może wyprzedzić równoległego uruchamiania tego samego środowiska.
+concurrency:
+  group: postgis-${{ inputs.target_environment }}
+  cancel-in-progress: false
+
 # Runner lokalny pobiera konfigurację właściwej gałęzi i wykonuje operację Docker Compose tylko po potwierdzeniu.
 jobs:
   destroy-db:
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
     if: ${{ inputs.confirmation == 'USUN' }}
 
     environment:
@@ -38,6 +44,7 @@ jobs:
           ref: ${{ inputs.target_environment }}
 
       - name: Destroy PostGIS and database volume
+        shell: bash
         env:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -45,9 +52,11 @@ jobs:
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
           ENVIRONMENT: ${{ inputs.target_environment }}
         run: |
+          set -euo pipefail
           docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" down --volumes
 
       - name: Show remaining containers
+        shell: bash
         env:
           ENVIRONMENT: ${{ inputs.target_environment }}
         run: |

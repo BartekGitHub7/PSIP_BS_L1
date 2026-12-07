@@ -579,7 +579,7 @@ class GISApp(MapTools, tk.Tk):
         dialog, form = self.modal("Zaloguj do PostGIS")
         dialog.geometry("420x330")
         defaults = [
-            ("Host","localhost"),("Port","5444"),("Baza","psip"),
+            ("Host","localhost"),("Port","5446"),("Baza","psip"),
             ("Użytkownik","psip"),("Hasło",""),
         ]
         fields = {}
@@ -1212,7 +1212,12 @@ def main():
     parser = argparse.ArgumentParser(description="PSIP Map — przeglądarka PostGIS")
     parser.add_argument("--write-icon",metavar="PATH",help="Zapisz ikonę ICO bez otwierania GUI")
     parser.add_argument("--smoke-test",action="store_true",help="Sprawdź inicjalizację okna bez połączenia z bazą")
+    parser.add_argument("--verify-project",metavar="REPORT",help="Test integracji tylko do odczytu; poświadczenia ze zmiennych PSIP_VERIFY_*")
     args = parser.parse_args()
+    # Ten sam test integracyjny może sprawdzić kod źródłowy i zamrożoną paczkę EXE.
+    if args.verify_project:
+        from verification import verify
+        raise SystemExit(verify(sys.modules[__name__], FilePath(args.verify_project)))
     if args.write_icon:
         target = FilePath(args.write_icon)
         target.parent.mkdir(parents=True,exist_ok=True)

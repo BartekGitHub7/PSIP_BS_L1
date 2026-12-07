@@ -1,11 +1,13 @@
+# Niezależny od wdrożenia odczyt danych sprawdza runner i wszystkie trzy bazy.
 name: PSIP runner read-only verification
 
 on:
+  workflow_dispatch:
   push:
     branches:
-      - ops/runner-audit-20261207
-    paths:
-      - .github/workflows/verify_psip_runner.yml
+      - env-test
+      - env-qa
+      - main
 
 permissions:
   contents: read
@@ -13,9 +15,10 @@ permissions:
 jobs:
   verify:
     name: Verify ${{ matrix.target }}
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
     environment: ${{ matrix.target }}
+    # Osobne sekrety i porty są pobierane z odpowiadających im środowisk GitHub.
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -31,6 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Tylko SELECT: żadnych migracji, importu ani zapisu wyników analizy.
       - name: Validate Compose and query existing PostGIS in read-only mode
         shell: bash
         env:

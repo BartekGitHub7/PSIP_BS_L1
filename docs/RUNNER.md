@@ -47,4 +47,16 @@ Jeżeli po odtworzeniu runner pozostaje offline, sprawdź wersję listenera, aut
 
 [Weryfikacja tylko do odczytu](https://github.com/BartekGitHub7/PSIP_BS_L1/actions/runs/47788120948) zakończyła się sukcesem dla TEST, QA i main. Zadania użyły `runs-on: self-hosted` i rzeczywistych GitHub Environments. Sprawdziły checkout, dostęp do Dockera, konfigurację Compose, obraz PostGIS, przypisanie portu oraz zalogowanie do istniejących baz i odczyt PostGIS przez TCP. Testowa definicja jest na osobnej [gałęzi operacyjnej](https://github.com/BartekGitHub7/PSIP_BS_L1/commit/3fc1f4087626824a0e9afa22f5814f557eb429cb). Nie uruchamiano poleceń `up`, `stop` ani `down` na bazach.
 
-GitHub zgłosił ostrzeżenie o `actions/checkout@v4` i przejściu z Node.js 20 na 24. Checkout i wszystkie odczyty przeszły.
+Definicja weryfikacji została włączona do głównej historii projektu i uruchamia się
+po pushu na każdą z trzech docelowych gałęzi oraz ręcznie. Historyczny commit
+operacyjny pozostaje w historii po usunięciu pomocniczej gałęzi.
+
+Start bazy ma limit pięciu minut i oczekuje na rzeczywistą gotowość PostgreSQL.
+Uruchamianie i zatrzymywanie mają wspólną blokadę dla danego środowiska.
+`stop` zachowuje wolumen; workflow `Destroy Remote Database` usuwa dane, wymaga
+osobnego ręcznego wywołania i potwierdzenia `USUN` i nie jest częścią testów.
+
+Jeśli zadania mają status oczekujący, sprawdź najpierw Docker Desktop i stan runnera.
+Pojedynczy runner wykonuje zadania kolejno. Zatrzymanie Dockera uniemożliwia ich
+odbiór; sam status `queued` nie oznacza błędu kodu. Kontrola Windows odbywa się
+na osobnym runnerze GitHuba i nie wymaga tego lokalnego kontenera.

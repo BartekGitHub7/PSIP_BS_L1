@@ -6,12 +6,9 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/gui-tkinter
-    paths:
-      - 'gui/**'
-      - 'Uruchom_PSIP.cmd'
-      - 'Zbuduj_EXE.cmd'
-      - '.github/workflows/build_gui_windows.yml'
+      - env-test
+      - env-qa
+      - main
 
 permissions:
   contents: read
@@ -36,6 +33,7 @@ jobs:
         run: |
           ./.venv-build/Scripts/python.exe -m pip freeze | Out-File -FilePath ./dist/PSIP_Mapa/build-dependencies.txt -Encoding utf8
           Copy-Item ./docs/GUI.md ./dist/PSIP_Mapa/GUI.md
+          Copy-Item ./docs/WINDOWS_EXE.md ./dist/PSIP_Mapa/WINDOWS_EXE.md
       - name: Upload application
         uses: actions/upload-artifact@v4
         with:

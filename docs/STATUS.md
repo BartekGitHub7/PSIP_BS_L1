@@ -1,4 +1,24 @@
-# Stan projektu — przygotowanie do obrony i audyt 7.12.2026
+# Stan projektu i historia weryfikacji
+
+## Finalizacja 7.12.2026
+
+Aktualna ścieżka dostarczenia zmian to `env-test` → `env-qa` → `main`.
+Każda z tych gałęzi uruchamia budowanie Windows, start własnej bazy i odczytową
+weryfikację trzech środowisk. Repozytorium zachowuje oryginalną historię main.
+
+Kontrola źródła obejmuje 17 testów IOP i 10 testów GUI, `pip check` oraz test
+integracyjny `--verify-project`. Ten ostatni sprawdza prawdziwe logowanie do
+main na 5446, trzy siatki, MVT, identyfikację, tabelę, wagi, style, SHP,
+wyszukiwanie, pomiar, punkty, WMS, PDF i wylogowanie. Przed i po próbie porównuje
+odciski zawartości siatek. Źródło przeszło tę kontrolę bez zapisu do bazy.
+Ten sam test można wykonać w paczce EXE; wymaga jawnego przekazania danych
+dostępowych przez zmienne `PSIP_VERIFY_*`, których aplikacja nie zapisuje.
+
+Paczka zawiera `build-commit.txt` oraz listę zależności. Bieżące lokalne raporty
+prób i artefakty znajdują się w ignorowanym katalogu `output/`; nie należy
+traktować poniższych historycznych wyników jako raportu nowego builda.
+
+## Audyt historyczny przed finalizacją
 
 Na pokaz 8.12.2026 użyj kodu z `main` i bazy main na porcie 5446. Lokalna baza main ma już 68 tabel BDOT, po 68 kolumn agregacji na siatkę i 2689 zapisanych wyników IOP. Przeniesiono sprawdzone dane z TEST w transakcji po wykonaniu kopii main i porównaniu identyfikatorów oraz geometrii. [Instrukcja pokazu](OBRONA.md).
 

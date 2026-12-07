@@ -20,7 +20,7 @@ Jeśli środowisko jest już przygotowane, wystarczy ostatnie polecenie. W main 
 4. Kliknij heksagon, by odczytać ID, wartość, pokrycie powiatu i źródło IOP. **Tabela wybranej warstwy** otwiera odczyt atrybutów. Dla H3 widok obejmuje ID, WKT i IOP, po maks. 100 wierszy na stronę. WKT pokazuje układ tabeli źródłowej i jest skrócony do 200 znaków.
 5. **Pokaż/ukryj** i strzałki sterują zakresem oraz kolejnością warstw. Kliknij **Odśwież mapę**, by ponownie pobrać kafelki.
 
-W starszym GUI z gałęzi `env-qa` przycisk nazywa się **Połącz z H3**. Po połączeniu program również ładuje trzy bazowe siatki i wybiera R8.
+Trzy gałęzie zawierają ten sam zestaw narzędzi GUI; środowiska baz danych pozostają rozdzielone.
 
 Geometria trafia z PostGIS jako kafelki wektorowe MVT, które aplikacja dekoduje i rysuje w pamięci. Mapa pracuje w EPSG:3857. Połączenia GUI służą do odczytu.
 

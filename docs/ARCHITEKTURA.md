@@ -57,7 +57,8 @@ Sekrety Environment: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_POR
 | `.github/workflows/build_gui_windows.yml` | Build na windows-latest i publikacja paczki jako artifact. |
 | `app/iop.py` i `app/iop_config.json` | Cztery kryteria IOP, konfiguracja oraz obliczenia dry-run i opcjonalny zapis na TEST lub QA. |
 | `gui/iop_display.py` | Skale barw, legenda i walidacja wczytywanego podglądu. |
-| `gui/map_tools.py`, `map_layers.py`, `map_export.py` | Narzędzia env-test, w tym wagi w sesji, warstwy lokalne, WMS i PDF. |
+| `gui/map_tools.py`, `map_layers.py`, `map_export.py` | Wagi w sesji, warstwy lokalne, WMS i PDF; wspólny kod trzech gałęzi. |
+| `gui/verification.py` | Diagnostyczny test źródła i paczki EXE na rzeczywistym PostGIS; bez zapisu do bazy. |
 | `gui/main.py` | Interfejs, katalog warstw, zapytania kafelkowe, dekodowanie MVT, rysowanie i tabela danych. |
 | `gui/requirements.txt` | Zależności natywnego GUI: psycopg, mapbox-vector-tile, Shapely, Matplotlib, Pillow oraz pyproj i pyshp na env-test. |
 | `gui/ensure_spatial_indexes.sql` | Dodaje brakujące GiST na geom i wykonuje ANALYZE. |

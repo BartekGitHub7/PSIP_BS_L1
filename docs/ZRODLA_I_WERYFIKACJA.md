@@ -1,3 +1,5 @@
+> Dokument historyczny: opisuje pochodzenie wcześniejszych wersji. Gałąź feature/gui-tkinter jest nieaktywna; aktualny kod, instrukcje i paczka są na main.
+
 # Podstawa dokumentacji i zakres weryfikacji
 
 > Zapis historyczny. Wyniki bieżącej kontroli są w [audycie z 7.12.2026](STATUS.md).

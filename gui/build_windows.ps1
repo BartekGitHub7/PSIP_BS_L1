@@ -22,6 +22,13 @@ if (-not (Test-Path -LiteralPath $python)) {
 }
 & $python -m pip install -r (Join-Path $PSScriptRoot 'requirements.txt') -r (Join-Path $PSScriptRoot 'requirements-build.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Instalacja zależności nie powiodła się.' }
+# Kontrola spójności pakietów i wszystkie dostępne testy jednostkowe przed pakowaniem.
+& $python -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Zależności środowiska są niespójne.' }
+& $python -m unittest discover -s (Join-Path $projectRoot 'app') -p 'test_*.py'
+if ($LASTEXITCODE -ne 0) { throw 'Testy modelu IOP nie powiodły się.' }
+& $python -m unittest discover -s $PSScriptRoot -p 'test_*.py'
+if ($LASTEXITCODE -ne 0) { throw 'Testy GUI nie powiodły się.' }
 # Po instalacji pakietów wykonujemy test uruchomienia przed budową paczki.
 # Test prawdziwego okna Tkinter; nie łączy się z bazą.
 & $python $entryPoint --smoke-test
@@ -49,13 +56,20 @@ $output = if ($OneFile) { Join-Path $projectRoot 'dist\PSIP_Mapa.exe' } else { J
 if (-not (Test-Path -LiteralPath $output)) { throw 'Nie znaleziono wynikowego EXE.' }
 # Po utworzeniu EXE kontrolujemy, czy aplikacja uruchamia się i kończy test.
 # Test paczki: kontrolowany proces i limit 60 s, bez połączenia z PostGIS.
-$testProcess = Start-Process -FilePath $output -ArgumentList '--smoke-test' -PassThru
+$testProcess = Start-Process -FilePath $output -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
 if (-not $testProcess.WaitForExit(60000)) {
     $testProcess.Kill()
     throw 'EXE nie zakończyło testu w 60 sekund. Sprawdź logi budowania.'
 }
 $testProcess.WaitForExit()
 if ($testProcess.ExitCode -ne 0) { throw "Test EXE zwrócił kod $($testProcess.ExitCode)." }
+# Paczka wskazuje dokładny commit i rozwiązane wersje pakietów, bez sekretów.
+$packageRoot = Split-Path -Parent $output
+$revision = (& git -C $projectRoot rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Nie udało się odczytać SHA budowanego kodu.' }
+$revision | Set-Content -LiteralPath (Join-Path $packageRoot 'build-commit.txt') -Encoding ascii
+& $python -m pip freeze | Out-File -LiteralPath (Join-Path $packageRoot 'build-dependencies.txt') -Encoding utf8
+Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\GUI.md'),(Join-Path $projectRoot 'docs\WINDOWS_EXE.md') -Destination $packageRoot
 Write-Host "Gotowe: $output"
 if (-not $OneFile) { Write-Host 'Przenoś cały folder dist\PSIP_Mapa, łącznie z _internal.' }
 Write-Host 'Aplikacja nie uruchamia Dockera. Baza PostGIS musi działać osobno.'

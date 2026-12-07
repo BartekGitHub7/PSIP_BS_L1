@@ -57,6 +57,14 @@ Aplikacja desktopowa umożliwia interaktywną pracę z mapą, wyświetlanie wars
 | `tools/` | Narzędzia pomocnicze i kontrolne |
 | `.github/workflows/` | Automatyzacja GitHub Actions |
 
+## Uruchomienie w Windows
+
+Zbudowaną aplikację uruchamia się z `dist/PSIP_Mapa/PSIP_Mapa.exe` albo przez
+`Uruchom_PSIP.cmd`. Do pracy z siatkami wymagana jest osobno dostępna baza
+PostGIS z danymi projektu; EXE nie zawiera bazy ani haseł. Domyślny port main
+to 5446. Szczegóły budowy, przenoszenia paczki i wymagań bazy opisuje
+[instrukcja aplikacji Windows](docs/WINDOWS_EXE.md).
+
 ## Dokumentacja
 
 Szczegóły architektury, instalacji, obsługi aplikacji i bazy danych znajdują się w [dokumentacji projektu](docs/README.md).

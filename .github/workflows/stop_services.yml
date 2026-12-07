@@ -17,10 +17,16 @@ on:
 permissions:
   contents: read
 
+# Wspólna blokada z uruchamianiem zapobiega nakładaniu operacji w środowisku.
+concurrency:
+  group: postgis-${{ inputs.target_environment }}
+  cancel-in-progress: false
+
 # Runner lokalny odczytuje konfigurację wybranej gałęzi i zatrzymuje usługę.
 jobs:
   stop-db:
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
 
     environment:
       name: ${{ inputs.target_environment }}
@@ -32,6 +38,7 @@ jobs:
           ref: ${{ inputs.target_environment }}
 
       - name: Stop PostGIS
+        shell: bash
         env:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -39,9 +46,11 @@ jobs:
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
           ENVIRONMENT: ${{ inputs.target_environment }}
         run: |
+          set -euo pipefail
           docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" stop postgis
 
       - name: Show environment containers
+        shell: bash
         env:
           ENVIRONMENT: ${{ inputs.target_environment }}
         run: |

@@ -2,6 +2,7 @@
 name: Start Remote Database
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - env-test
@@ -11,10 +12,17 @@ on:
 permissions:
   contents: read
 
+# Operacje tego samego środowiska nie mogą równocześnie zmieniać kontenera.
+concurrency:
+  group: postgis-${{ github.ref_name }}
+  cancel-in-progress: false
+
 # Runner self-hosted wykonuje polecenia lokalnie; środowisko określa zestaw sekretów.
 jobs:
   start-db:
-    runs-on: self-hosted
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    if: ${{ contains(fromJSON('["env-test", "env-qa", "main"]'), github.ref_name) }}
     environment:
       name: ${{ github.ref_name }}
 
@@ -24,15 +32,19 @@ jobs:
 
       # Parametry bazy z sekretów GitHub trafiają do Compose; nazwa projektu izoluje środowiska.
       - name: Start PostGIS
+        shell: bash
         env:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
         run: |
-          docker compose -f docker-compose-remote.yml -p "remote-db-$GITHUB_REF_NAME" up -d
+          set -euo pipefail
+          docker compose -f docker-compose-remote.yml -p "remote-db-$GITHUB_REF_NAME" config --quiet
+          docker compose -f docker-compose-remote.yml -p "remote-db-$GITHUB_REF_NAME" up -d --wait --wait-timeout 120
 
       - name: Show running containers
+        shell: bash
         run: |
-          docker ps
-          docker volume ls | grep remote-db || true
+          set -euo pipefail
+          docker ps --filter "label=com.docker.compose.project=remote-db-$GITHUB_REF_NAME"
