@@ -1,0 +1,57 @@
+name: PSIP runner read-only verification
+
+on:
+  push:
+    branches:
+      - ops/runner-audit-20261207
+    paths:
+      - .github/workflows/verify_psip_runner.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.target }}
+    runs-on: self-hosted
+    timeout-minutes: 5
+    environment: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - target: env-test
+            expected_port: 5444
+          - target: env-qa
+            expected_port: 5445
+          - target: main
+            expected_port: 5446
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Compose and query existing PostGIS in read-only mode
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXPECTED_PORT: ${{ matrix.expected_port }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
+        run: |
+          set -euo pipefail
+          project="remote-db-$TARGET"
+          container="$project-postgis-1"
+          test "$POSTGRES_PORT" = "$EXPECTED_PORT"
+          docker compose -f docker-compose-remote.yml -p "$project" config --quiet
+          docker image inspect psip_bs_l1-postgis:latest --format 'PostGIS image available'
+          test "$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")" = "$project"
+          docker port "$container" 5432/tcp | grep -Eq ":$EXPECTED_PORT$"
+          export PGPASSWORD="$POSTGRES_PASSWORD"
+          export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=5000'
+          test "$(docker exec -e PGPASSWORD -e PGOPTIONS "$container" psql -w -XAt -h 127.0.0.1 \
+            -d "$POSTGRES_DB" -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 \
+            -c "SELECT current_setting('transaction_read_only') = 'on' AND postgis_lib_version() <> '' AND to_regclass('grid.h3_r8') IS NOT NULL")" = t
+          printf '%s: runner, Compose, credentials, Docker port and read-only PostGIS OK\n' "$TARGET"
