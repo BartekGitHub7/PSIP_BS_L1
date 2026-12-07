@@ -1,6 +1,6 @@
-# Narzędzia mapy PSIP
+# Narzędzia mapy PSIP na env-test
 
-Jeśli pakiet Windows jest już zbudowany, uruchom `Uruchom_PSIP.cmd`.
+Jeśli paczka Windows jest zbudowana z aktualnego env-test, możesz użyć `Uruchom_PSIP.cmd`.
 Kod źródłowy możesz uruchomić z katalogu repozytorium w PowerShell.
 
 ```powershell
@@ -23,7 +23,7 @@ bez połączenia z bazą.
 - **Wczytaj SHP** otwiera plik lub zestawy SHP z jednego folderu. Umieść pliki
   SHX, DBF i PRJ przy SHP. Przy braku PRJ podaj kod EPSG. Plik CPG pozwala
   odczytać znaki z właściwym kodowaniem. **Szukaj** przeszukuje wybrane pole
-  całej warstwy. Zaznacz wynik lub użyj **Zoom do obiektu**.
+  wybranej warstwy. Zaznacz wynik lub użyj **Zoom do obiektu**.
 - Wybierz **Zmierz odległość**, rozpocznij pomiar i wskaż dwa punkty. Wynik
   pojawi się w metrach. Esc anuluje pomiar lub kończy dodawanie punktów.
   Aby zapisać punkty, zaznacz ich warstwę i otwórz ponownie modal punktowy.

@@ -1,82 +1,40 @@
-# Stan prac i decyzje
+# Stan projektu — audyt 7.12.2026
 
-Data: 27.10.2026. Ten dokument oddziela stan wykonany od planów. Nie jest deklaracją ukończenia wszystkich laboratoriów.
+Na pokaz 8.12.2026 użyj kodu z `env-test` i bazy TEST na porcie 5444. [Instrukcja pokazu](OBRONA.md).
 
-## Wykonane etapy
+## GitHub i kopie lokalne
 
-| Etap | Stan | Podstawa |
+| Gałąź | Commit sprawdzony podczas audytu | Stan |
 |---|---|---|
-| Repozytorium, branche, PR i merge | Wykonane w dotychczasowej pracy | Historia pracy i obecne branche repozytorium. |
-| Trzy środowiska PostGIS | Uruchomione i wcześniej sprawdzone | Wyniki docker ps i pg_isready użytkownika. |
-| GitHub Actions + runner self-hosted | Przygotowane | Workflow w repo; runner wcześniej zgłaszał Listening for Jobs. |
-| Granica właściwego powiatu | Poprawiona | Odczyt PRG: powiat radomszczański, 1012. |
-| Generowanie H3 r6/r7/r8 | Wykonane | Generator i załadowane siatki. |
-| Import 68 warstw BDOT | Wykonane w env-test | Użytkownik pokazał listę 68 tabel. |
-| Agregacja BDOT do trzech siatek | Wykonana | Po 68 kolumn i niezerowe wyniki; sumy kontrolne poniżej. |
-| Widoki 2180/3857 | Utworzone i sprawdzone w env-test | geometry_columns: 9 pozycji z odpowiednimi SRID. |
-| GUI Tkinter | Uruchomione przez użytkownika | Potwierdzenie działania. |
-| Przejście na MVT | Zaimplementowane | Kod aktualnej paczki i testy lokalne. |
-| Ciemny motyw, ikona i pasek narzędzi | Zaimplementowane | Kod zapisany na feature/gui-tkinter. |
-| Paczka EXE dla Windows | Build oraz test uruchomienia źródła i EXE przeszły | GitHub Actions Build Windows GUI, run 40493262781; bez połączenia z bazą. |
-| Trzy pola siatki i sterowanie warstwami | Zaimplementowane; użytkownik potwierdził działanie bieżącej wersji | Aktualny gui/main.py i informacja „działa jak na razie”. |
-| Pole przejezdnosc i migracja | Dostarczony skrypt | Nie zebrano osobnego wyniku SQL potwierdzającego stan kolumn na komputerze. |
-| Klasyfikacja przejezdności | **Niewykonana** | Brak zatwierdzonej metody i danych wynikowych. |
+| `main` | [`799fe2c`](https://github.com/BartekGitHub7/PSIP_BS_L1/commit/799fe2c26a76fb696be2db81bb858570e580d6a5) | Scalony PR #17. Zawartość identyczna z env-qa. Brak lokalnej gałęzi main w sprawdzonym klonie, zdalny wskaźnik odświeżono. |
+| `env-qa` | [`9d3bf00`](https://github.com/BartekGitHub7/PSIP_BS_L1/commit/9d3bf000df06eebef14c0265c8e53d1ad3216fe1) | Lokalny worktree zgodny z origin. GUI H3 i IOP v2. |
+| `env-test` | [`3394d20`](https://github.com/BartekGitHub7/PSIP_BS_L1/commit/3394d20d9adda35c57a191447d358fd26c9d5146) | Lokalna gałąź zgodna z origin. Dodatkowy commit GUI z narzędziami mapy. |
 
-Stan uruchomionych kontenerów może zmieniać się po zamknięciu Docker Desktop. Dawne potwierdzenie działania nie oznacza bieżącego monitorowania.
+Main zawiera QA w swojej historii (5 dodatkowych commitów względem QA). Main i env-test mają odpowiednio 11 i 1 własnych commitów, QA i env-test mają 6 i 1. Unikalny commit env-test dodaje m.in. narzędzia SHP, pomiar, wyszukiwanie, wagi w sesji, WMS i eksport PDF. Lokalny `INSTRUKCJA.txt` jest nieśledzony i opisuje starsze GUI. Lokalne dane, środowiska Pythona i paczkę Windows sprawdzano niezależnie od historii Git.
 
-## Wyniki kontrolne po poprawieniu powiatu
+## Baza na komputerze użytkownika
 
-Użytkownik odczytał następujące sumy z env-test:
+Po uruchomieniu Docker Desktop trzy istniejące kontenery przyjmowały połączenia. Odczyt wykazał PostgreSQL 16.9 i PostGIS 3.5.2. Wszystkie trzy bazy mają granicę, 63 / 362 / 2264 komórki H3 i widoki 2180/3857.
 
-| Siatka | Powierzchnia budynków ot_bubd_a [m²] | Długość ot_skdr_l [m] | Liczba ot_adms_p |
-|---|---:|---:|---:|
-| r6 | 10 427 009,75 | 6 635 715,38 | 523 |
-| r7 | 10 427 009,75 | 6 635 715,38 | 523 |
-| r8 | 10 427 009,75 | 6 635 720,60 | 523 |
+| Baza | Tabele BDOT | Kolumny agregatów na siatkę | Zapisane wyniki |
+|---|---:|---:|---|
+| TEST, 5444 | 68 | 68 | 63 / 362 / 2264 |
+| QA, 5445 | 0 | 68 | 63 / 362 / 2264 |
+| main, 5446 | 0 | 0 | brak kolumny IOP |
 
-Długość linii dla r8 różni się o około 5,22 m. Przyczyna nie została jednoznacznie ustalona. Należy zachować tę informację; nie opisywać wszystkich sum jako identycznych. Suma długości to długość obiektów warstwy, a nie pomiar trasy przejazdu.
+W TEST i QA wszystkie zapisane wyniki są zgodne z referencyjnymi CSV z listopada (maksymalna różnica 0). Kontrola powierzchni ADJA i ADMS dała po 0 naruszeń dla każdej siatki w obu bazach.
 
-Dawna siatka r8 licząca 1885 komórek odnosiła się do błędnej granicy powiatu mińskiego. Po zmianie źródła granicy zgłaszano 2264 komórki r8; bieżącą liczbę należy odczytać z bazy.
+## Testy i ograniczenia
 
-## Zapis w repozytorium
+| Obszar | Wynik |
+|---|---|
+| Python 3.12.3, `pip check` | OK dla użytego lokalnego środowiska. |
+| `unittest discover -s app` i `-s gui` | 17 + 10 OK na env-test oraz na identycznych drzewach main/QA. |
+| Tkinter i EXE | Smoke-test źródła na env-test oraz main/QA. Lokalny EXE przeszedł start bez bazy, jego powiązania z konkretnym SHA nie ustalono. |
+| Compose i generator | Obie konfiguracje przeszły `config --quiet`; użyto fikcyjnych wartości do walidacji remote. Generator w istniejącym obrazie Python/GDAL zapisał 63 / 362 / 2264 komórki do katalogu tymczasowego. |
+| IOP i GUI/MVT | TEST i QA: odczyt trzech rozdzielczości, aliasy CRS, odczyt po kliknięciu i dekodowanie MVT. W TEST dry-run 2689 rekordów bez błędów, podgląd CSV, legenda, tło BDOT i zmiana źródła przeszły sprawdzenie. Okno Tk z kodu main/QA połączyło się także z obiema tymi bazami i pobrało kafelki. |
+| Narzędzia env-test | Programowo w oknie Tk: logowanie na 5444, kafelki R8, przełączenie R7, podgląd wag dla 2689 komórek, powrót do bazy i eksport PDF. Osobno sprawdzono odczyt SHP granicy, lokalny kafelek, pomiar i skalę, zapis/odczyt punktowego SHP oraz pobranie jednego kafelka WMS. |
+| GitHub Actions | Ostatni run Start Remote Database dla env-test [został anulowany](https://github.com/BartekGitHub7/PSIP_BS_L1/actions/runs/42809089146). Job nie wystartował. Ostatnie runy dla QA i main były udane. Podczas audytu GitHub zwracał 0 zarejestrowanych runnerów repozytorium, a lokalny kontener `github-runner` restartował się z kodem 127. Po odtworzeniu runner `PSIP_BS` z listenerem 2.338.2 zgłosił status online. [Test Actions na trzech środowiskach](https://github.com/BartekGitHub7/PSIP_BS_L1/actions/runs/47788120948) przeszedł checkout, konfigurację Compose, sprawdzenie portu i odczyt PostGIS po TCP z danymi uwierzytelniającymi środowiska. Zobacz [diagnozę i procedurę](RUNNER.md). |
+| Poza zakresem prób | Świeży build obrazów i EXE, import nadpisujący dane, zapis IOP i rollback, pełne odtworzenie bazy, pełny ręczny przegląd wszystkich dialogów. |
 
-Podczas odczytu GitHub 27.10.2026:
-
-- env-test: `3eae8a932024dd7dbc2be38fe3b24df2894cc083`;
-- env-qa: `41c15989737d6933b577ea559944287cd958947e`;
-- main: `36c6acc90c656cc53192189f8b0d2a7d657cee7e`;
-- zdalna lista nie zawierała `feature/gui-tkinter`.
-
-Powyższa lista opisuje stan PRZED zapisem tej sesji. Następnie utworzono zdalny branch **feature/gui-tkinter** z env-test i zapisano cztery pliki GUI oraz .gitignore. Zapis kodu zakończył commit `bf18c0920dc5a2e9798e34db35d04017ca08c553` (następne commity dodają dokumentację). Kod jest już zdalnie dostępny. Nie wykonano merge do env-test, env-qa ani main. Nie odczytano lokalnych, dodatkowych zmian na dysku użytkownika.
-
-## Ustalenia dotyczące przejezdności
-
-**Potwierdzone przez prowadzącego:** analiza wielokryterialna; dwie klasy: nieprzejezdne i przejezdne.
-
-**Nieustalone:** typ pojazdu, warunki terenowe, ruch po drogach/poza drogami, konkretne cechy BDOT, użycie NMT, reguły barier, wagi, punktacja, próg i sposób walidacji.
-
-Wcześniejsze propozycje samochodu terenowego do 3,5 t, warunków suchych, wag 50/30/20 i progu 0,6 były wyłącznie pomysłem do rozmowy. **Nie stanowią wymagań ani przyjętej metody.** Nie należy ich implementować bez ustaleń.
-
-## Różnica między wymaganiem a obecną implementacją
-
-Obecna kolumna jest typu double precision i dopuszcza cały zakres 0–1. Legenda GUI jest ciągła: czerwony, żółty, zielony. To istniejąca infrastruktura prezentacji, nie gotowy model klasyfikacji.
-
-Docelowo wynik ma zawierać tylko 0 albo 1, z szarym kolorem dla NULL. Do wykonania po ustaleniach: dostosować legendę do dwóch klas, rozstrzygnąć schemat pola wyniku i ewentualnego osobnego wskaźnika ciągłego. Teraz nie wprowadzamy tych zmian ani wartości demonstracyjnych do bazy.
-
-## Kolejność dalszych prac
-
-1. Zapisać lokalny kod, dokumentację i osobno kopię bazy.
-2. Zinwentaryzować rzeczywiste atrybuty BDOT, nie tylko nazwy 68 warstw.
-3. Ustalić znaczenie przejezdności komórki oraz kryteria z prowadzącym.
-4. Zapisać metodę w dokumentacji: jednostki, normalizacja, wagi, bariery, klasyfikacja, obsługa NULL.
-5. Zaimplementować obliczenia i dwuklasową prezentację.
-6. Sprawdzić wynik na wybranych fragmentach terenu i wpływ rozdzielczości H3.
-
-Przejezdność powierzchni komórki nie dowodzi istnienia ciągłej trasy przez komórkę. Model tras i połączeń nie został wdrożony.
-
-
-## Aktualizacja wyglądu i Windows EXE
-
-Po początkowym zapisie dokumentacji dodano ciemny motyw, ikonę, nowe przyciski i komunikat pustej mapy. Nie zmieniono kryteriów przejezdności ani danych analitycznych. Dodano lokalne skrypty startu/budowania i workflow Build Windows GUI. Build 40493262781 wykonał z powodzeniem test uruchomienia kodu oraz EXE na Windowsie. To nie jest test połączenia z bazą użytkownika ani manualna ocena wszystkich elementów wizualnych.
-
-[Instrukcja pobrania aplikacji](WINDOWS_EXE.md). Wersja dystrybucyjna korzysta z folderu EXE + _internal. Nie zapisujemy plików binarnych build/dist w historii Git.
+W audycie użyto istniejących danych, połączeń tylko do odczytu i nowych katalogów tymczasowych dla wyników prób. Historyczne wdrożenia i ich zakres opisuje [IOP_DEPLOYMENT.md](IOP_DEPLOYMENT.md). IOP ma postać ciągłą. Trafność dla konkretnego pojazdu lub ciągłej trasy nie była weryfikowana w terenie.
