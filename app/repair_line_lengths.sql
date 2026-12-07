@@ -1,6 +1,7 @@
 -- Naprawa 5 warstw liniowych z zachowaniem poprzednich wartosci.
 -- Jedna transakcja, rollback przy niezgodnosci sum (0.1 m).
 -- Wylacznie env-test. Nie importuje ponownie siatek ani danych BDOT.
+-- Transakcja zabezpiecza spójność zmian; tabela audytowa przechowuje wartości sprzed korekty.
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS audit;
 CREATE TABLE IF NOT EXISTS audit.bdot_line_lengths_backup (
@@ -31,6 +32,7 @@ BEGIN
         RAISE EXCEPTION 'Brak geometrii powiatu';
     END IF;
 
+    -- Dla każdej siatki tworzymy kopię danych i przygotowujemy przycięte komórki.
     FOREACH grid_name IN ARRAY ARRAY['h3_r6','h3_r7','h3_r8']
     LOOP
         EXECUTE format(
@@ -61,6 +63,7 @@ BEGIN
         CREATE INDEX ON repair_line_cells(h3_id);
         ANALYZE repair_line_cells;
 
+        -- Ponowne obliczenie długości wybranych warstw oraz kontrola względem niezależnej sumy.
         FOREACH source_name IN ARRAY ARRAY[
           'ot_oipr_l','ot_skdr_l','ot_skjz_l','ot_skrp_l','ot_swrm_l'
         ]

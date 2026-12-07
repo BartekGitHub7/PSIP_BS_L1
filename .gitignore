@@ -1,9 +1,11 @@
+# Pliki środowiska IDE, ustawienia lokalne, sekrety i katalogi generowane nie trafiają do Git.
 .idea/
 .runner
 .env
 .venv-gui/
 __pycache__/
 *.pyc
+# Kopie bazy, stare wersje GUI, artefakty budowania, dane BDOT i wyniki pozostają lokalne.
 backups/
 gui/main_before_*.py
 .venv-build/

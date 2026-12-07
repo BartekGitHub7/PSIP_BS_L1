@@ -4,6 +4,7 @@
 -- wartosci ujemne/niefinitywne, ulamkowe liczniki i pola > powierzchnia komorki.
 -- UWAGA: moze obciazyc lokalny PostGIS (odczyt geometrii 68 warstw).
 
+-- Powierzchnia odniesienia: obliczamy tylko część każdej komórki położoną w powiecie.
 CREATE TEMP TABLE audit_h3_cell_limits AS
 WITH powiat AS (
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) AS geom
@@ -24,6 +25,7 @@ FROM grid.h3_r8 g CROSS JOIN powiat p;
 CREATE INDEX ON audit_h3_cell_limits (siatka, h3_id);
 ANALYZE audit_h3_cell_limits;
 
+-- Tabela tymczasowa gromadzi wyniki kontroli poszczególnych metryk.
 CREATE TEMP TABLE audit_h3_metric_results (
     siatka text,
     kolumna text,
@@ -63,6 +65,7 @@ BEGIN
         RAISE EXCEPTION 'Nieprawidlowa lub pusta geometria public.powiat';
     END IF;
 
+    -- Dla każdej warstwy wyznaczamy niezależną wartość kontrolną z geometrii źródłowej.
     FOR source_layer IN
         SELECT f_table_name AS table_name
         FROM public.geometry_columns
@@ -128,6 +131,7 @@ BEGIN
             ) INTO ref_value USING powiat_geom;
         END IF;
 
+        -- Porównanie z zagregowanymi atrybutami wszystkich rozdzielczości H3.
         FOREACH grid_name IN ARRAY ARRAY['h3_r6','h3_r7','h3_r8']
         LOOP
             IF NOT EXISTS (

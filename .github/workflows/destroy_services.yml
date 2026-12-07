@@ -1,5 +1,7 @@
+# Ręczne usunięcie bazy wraz z wolumenem. Operacja destrukcyjna.
 name: Destroy Remote Database
 
+# Użytkownik wybiera środowisko i wpisuje potwierdzenie USUN.
 on:
   workflow_dispatch:
     inputs:
@@ -20,6 +22,7 @@ on:
 permissions:
   contents: read
 
+# Runner lokalny pobiera konfigurację właściwej gałęzi i wykonuje operację Docker Compose tylko po potwierdzeniu.
 jobs:
   destroy-db:
     runs-on: self-hosted
