@@ -7,11 +7,13 @@ import math
 from pathlib import Path
 from matplotlib.colors import to_hex, to_rgb
 
+# Paleta barw, kolor braku danych i parametry wizualizacji kontrastowej.
 NO_DATA_COLOR = '#bdbdbd'
 RAMP = ('#d73027', '#ffffff', '#1a9850')
 CONTRAST_LIMIT = 0.5
 CONTRAST_GAMMA = 0.65
 
+# Przeliczanie pozycji na skali barw; zmienia wygląd, a nie zapisany wynik liczbowy.
 def display_position(value, mode='reference'):
     if mode not in ('reference', 'contrast'):
         raise ValueError('Unknown display scale')
@@ -19,6 +21,7 @@ def display_position(value, mode='reference'):
         return value
     return math.copysign(min(1.0, abs(value)/CONTRAST_LIMIT)**CONTRAST_GAMMA, value)
 
+# Interpolacja barw i obsługa wartości nieprawidłowych lub brakujących.
 def passability_color(value, mode='reference'):
     try:
         value = float(value)
@@ -35,6 +38,7 @@ def legend_value(position, mode):
     """Inverse display transform: numeric labels for evenly spaced bar positions."""
     return position if mode == 'reference' else math.copysign(CONTRAST_LIMIT*abs(position)**(1/CONTRAST_GAMMA), position)
 
+# Wybór źródła prezentowanego wyniku: baza danych albo lokalny podgląd.
 def preview_value(layer, identifier, stored_value, coverage=None):
     data=layer.get('preview')
     if data is None:
@@ -44,6 +48,7 @@ def preview_value(layer, identifier, stored_value, coverage=None):
         return None, coverage  # Never silently mix a dry-run with persisted scores.
     return record['iop'], record['coverage']
 
+# Odczyt raportu JSON i plików CSV wraz z kontrolą poprawności danych.
 def load_preview(folder):
     folder=Path(folder)
     report=json.loads((folder/'report.json').read_text(encoding='utf-8-sig'))

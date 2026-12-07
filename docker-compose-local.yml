@@ -1,4 +1,6 @@
+# Lokalne środowisko zawiera PostGIS i osobny kontener do przetwarzania danych.
 services:
+  # Baza lokalna na porcie 5447, z trwałym wolumenem i danymi wejściowymi tylko do odczytu.
   postgis:
     build:
       context: .
@@ -13,6 +15,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./data:/data:ro
 
+  # Kontener Python/GDAL ma dostęp do kodu i danych tylko do odczytu; zapisuje wyniki do output.
   python:
     build:
       context: .
@@ -25,5 +28,6 @@ services:
       - ./output:/output
     command: ["tail", "-f", "/dev/null"]
 
+# Nazwany wolumen przechowuje pliki bazy pomiędzy uruchomieniami.
 volumes:
   pgdata:

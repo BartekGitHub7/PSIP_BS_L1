@@ -3,10 +3,12 @@
 param([switch]$OneFile, [string]$PythonExecutable = "")
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Ten skrypt uruchom na Windowsie.' }
+# Wyznaczenie ścieżek projektu, środowiska budowania i pliku startowego GUI.
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $buildEnvironment = Join-Path $projectRoot '.venv-build'
 $python = Join-Path $buildEnvironment 'Scripts\python.exe'
 $entryPoint = Join-Path $PSScriptRoot 'main.py'
+# Utworzenie środowiska wirtualnego, jeżeli jeszcze nie istnieje.
 if (-not (Test-Path -LiteralPath $python)) {
     if ($PythonExecutable) {
         & $PythonExecutable -m venv $buildEnvironment
@@ -20,6 +22,7 @@ if (-not (Test-Path -LiteralPath $python)) {
 }
 & $python -m pip install -r (Join-Path $PSScriptRoot 'requirements.txt') -r (Join-Path $PSScriptRoot 'requirements-build.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Instalacja zależności nie powiodła się.' }
+# Po instalacji pakietów wykonujemy test uruchomienia przed budową paczki.
 # Test prawdziwego okna Tkinter; nie łączy się z bazą.
 & $python $entryPoint --smoke-test
 if ($LASTEXITCODE -ne 0) { throw 'Test uruchomienia GUI nie powiódł się.' }
@@ -36,12 +39,15 @@ $arguments = @(
     '--collect-all', 'psycopg_binary', '--collect-all', 'shapely',
     '--collect-submodules', 'mapbox_vector_tile',
     '--copy-metadata', 'mapbox-vector-tile',
+    '--paths', $projectRoot,
+    '--add-data', ((Join-Path $projectRoot 'app/iop_config.json') + ';app'),
     '--hidden-import', 'matplotlib.backends.backend_agg', $entryPoint
 )
 & $python @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Budowanie EXE nie powiodło się.' }
 $output = if ($OneFile) { Join-Path $projectRoot 'dist\PSIP_Mapa.exe' } else { Join-Path $projectRoot 'dist\PSIP_Mapa\PSIP_Mapa.exe' }
 if (-not (Test-Path -LiteralPath $output)) { throw 'Nie znaleziono wynikowego EXE.' }
+# Po utworzeniu EXE kontrolujemy, czy aplikacja uruchamia się i kończy test.
 # Test paczki: kontrolowany proces i limit 60 s, bez połączenia z PostGIS.
 $testProcess = Start-Process -FilePath $output -ArgumentList '--smoke-test' -PassThru
 if (-not $testProcess.WaitForExit(60000)) {

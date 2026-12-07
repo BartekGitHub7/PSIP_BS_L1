@@ -1,10 +1,6 @@
-# PSIP\_BS\_L1
+# PSIP_BS_L1
 
-## Aktualna dokumentacja i aplikacja GUI
-
-[Dokumentacja projektu — zacznij tutaj](docs/README.md) | [Stan prac](docs/STATUS.md) | [Obsługa GUI](docs/GUI.md)
-
-Na gałęzi `env-test` dostępne są GUI oraz audytowana wersja algorytmu IOP w Pythonie: cztery kryteria, wynik ciągły od −1 do +1, analiza 29 wariantów, dwie skale barw i lokalny podgląd dry-run w GUI. [Uruchomienie, progi, testy i odtworzenie danych](docs/IOP.md). Starsze opisy stanu w dokumentacji z 27.10.2026 są historyczne.
+Projekt realizowany w ramach przedmiotu **Programowanie w systemach informacji przestrzennej**. Obejmuje przygotowanie danych przestrzennych, ich przetwarzanie w bazie PostGIS oraz implementację aplikacji GIS do analizy i wizualizacji danych.
 
 laboratorium 1
 - Stanisław - turecki
@@ -22,129 +18,45 @@ laboratorium 1
 - Dawid - bocheński
 - Michał - biłgorajski
 
+## Zakres projektu
 
+Obszar opracowania: powiat radomszczański (TERYT 1012).
 
-## Laboratorium 2 — PostGIS, GitHub Actions i H3
+- Pozyskanie danych BDOT10k i granicy administracyjnej PRG.
+- Generowanie siatek H3 o rozdzielczościach 6, 7 i 8.
+- Import i agregacja danych przestrzennych w PostgreSQL/PostGIS.
+- Implementacja modelu IOP oraz wizualizacja wyników w aplikacji mapowej.
+- Zarządzanie środowiskami projektu za pomocą Docker i GitHub Actions.
 
-Obszar opracowania: powiat radomszczański, kod TERYT 1012.
+## Aplikacja GIS
 
-### Środowiska
+Aplikacja desktopowa umożliwia interaktywną pracę z mapą, wyświetlanie warstw przestrzennych, odczyt atrybutów, zmianę parametrów analizy i wizualizacji, korzystanie z ortofotomapy, pomiary, obsługę plików SHP oraz eksport widoku mapy do PDF.
 
-| Branch / środowisko GitHub | Port | Projekt Docker Compose |
-|---|---|---|
-| env-test | 5444 | remote-db-env-test |
-| env-qa | 5445 | remote-db-env-qa |
-| main | 5446 | remote-db-main |
+## Technologie
 
-Każde środowisko ma osobny wolumen danych PostgreSQL.
-Sekrety środowisk: POSTGRES_USER, POSTGRES_PASSWORD,
-POSTGRES_DB i POSTGRES_PORT.
+| Technologia | Zastosowanie |
+|---|---|
+| Python | Przetwarzanie danych i logika aplikacji |
+| Tkinter | Interfejs graficzny |
+| PostgreSQL / PostGIS | Baza danych przestrzennych |
+| H3 | Hierarchiczna siatka przestrzenna |
+| GDAL, Shapely, PyProj | Obsługa geometrii i układów współrzędnych |
+| MVT | Kafelki wektorowe |
+| Docker | Konteneryzacja usług |
+| Git / GitHub Actions | Kontrola wersji i automatyzacja |
 
-Runner GitHub Actions działa lokalnie w Dockerze.
-Wymaga uruchomionego Docker Desktop oraz montowania
-/var/run/docker.sock:/var/run/docker.sock.
+## Struktura repozytorium
 
-### Uruchamianie bazy
+| Katalog | Zawartość |
+|---|---|
+| `app/` | Skrypty importu, przetwarzania danych i analizy |
+| `gui/` | Kod aplikacji graficznej |
+| `data/` | Dane wejściowe dostępne w repozytorium |
+| `docker/` | Konfiguracja obrazów Docker |
+| `docs/` | Dokumentacja techniczna i użytkowa |
+| `tools/` | Narzędzia pomocnicze i kontrolne |
+| `.github/workflows/` | Automatyzacja GitHub Actions |
 
-Push na env-test, env-qa lub main uruchamia start_services.yml.
+## Dokumentacja
 
-Zdalny Compose korzysta z lokalnego obrazu psip_bs_l1-postgis:latest.
-Na nowym komputerze należy najpierw przygotować ten obraz:
-
-```powershell
-docker build -t psip_bs_l1-postgis:latest -f docker/postgis/Dockerfile .
-```
-
-Obraz lokalny zastosowano jako obejście problemu DNS podczas
-pobierania obrazów przez runnera.
-
-Ręczne workflow w GitHub Actions:
-- Stop Remote Database — zatrzymuje bazę, zachowując dane.
-- Destroy Remote Database — usuwa kontenery i wolumen wybranego
-  środowiska; wymaga wpisania USUN.
-
-Po usunięciu środowiska można je odtworzyć przez ponowienie
-workflow Start Remote Database dla właściwego brancha.
-Odtworzona baza wymaga ponownego importu danych.
-
-### Dane i siatki H3
-
-Granica PRG znajduje się w data/powiat.shp wraz z plikami
-towarzyszącymi.
-
-Dane BDOT10k należy pobrać osobno dla powiatu radomszczańskiego
-i rozpakować do data/bdot. Paczka BDOT nie jest częścią repozytorium.
-
-Przygotowanie kontenera Pythona i generowanie siatek:
-
-```powershell
-docker compose -f docker-compose-local.yml up -d --build python
-docker compose -f docker-compose-local.yml exec python python /app/python/h3_generator.py
-```
-
-Generator zapisuje do output siatki o rozdzielczościach 6, 7 i 8.
-Uwzględnia pełne komórki przecinające powiat.
-
-Import granicy i siatek do wybranego środowiska, przykład env-test:
-
-```powershell
-$dbSecret = Read-Host "Haslo env-test" -AsSecureString
-$env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $dbSecret).Password
-docker compose -f docker-compose-local.yml run --rm --no-deps -e PGPASSWORD python python /app/load.py --port 5444
-Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
-Remove-Variable dbSecret -ErrorAction SilentlyContinue
-```
-
-Dla QA należy użyć portu 5445 i hasła QA, a dla main portu 5446
-i hasła main.
-
-Siatki są zapisywane w schemacie grid, a granica w public.powiat.
-Geometrie w bazie mają układ EPSG:2180.
-
-Uwaga: load.py zastępuje tabele siatek, usuwając również istniejące
-kolumny agregacji. Import należy wykonać przed agregacją.
-
-### BDOT i agregacja
-
-BDOT importowany jest wyłącznie do env-test, do schematu bdot:
-
-```powershell
-$dbSecret = Read-Host "Haslo env-test" -AsSecureString
-$env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $dbSecret).Password
-docker compose -f docker-compose-local.yml run --rm --no-deps -e PGPASSWORD python python /app/python/load_bdot.py
-Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
-Remove-Variable dbSecret -ErrorAction SilentlyContinue
-```
-
-Uruchomienie agregacji w PowerShell:
-
-```powershell
-Get-Content -Raw .\app\aggregate_bdot.sql | docker exec -i remote-db-env-test-postgis-1 psql -U psip -d psip -v ON_ERROR_STOP=1
-```
-
-Dla każdej z 68 warstw powstaje osobna kolumna w każdej siatce:
-- poligony: powierzchnia w m², końcówka _area_m2;
-- linie: długość w metrach, końcówka _length_m;
-- punkty: liczba obiektów, końcówka _count.
-
-Obliczenia ograniczono do granicy powiatu.
-Obiekt punktowy na granicy komórek przypisywany jest tylko raz.
-Agregacja działa w jednej transakcji; anulowanie wycofuje jej postęp.
-
-### Sprawdzenie wyników
-
-Każda z trzech siatek ma 68 kolumn agregacji.
-Suma powierzchni budynków w każdej rozdzielczości:
-10 427 009,75 m².
-
-Liczba obiektów warstwy ot_adms_p w każdej rozdzielczości: 523.
-
-Wyniki sprawdzono zapytaniami SQL i wizualnie w QGIS,
-nakładając budynki BDOT na siatkę H3.
-
-Połączenie QGIS dla testu:
-host localhost, port 5444, baza psip, użytkownik psip,
-hasło zgodne z ustawieniem środowiska env-test.
-
-Do wizualizacji wykorzystano grid.h3_r8 i pole
-ot_bubd_a_area_m2.
+Szczegóły architektury, instalacji, obsługi aplikacji i bazy danych znajdują się w [dokumentacji projektu](docs/README.md).

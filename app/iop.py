@@ -8,17 +8,20 @@ from pathlib import Path
 import subprocess
 from datetime import datetime, timezone
 
+# Konfiguracja ścieżek, kontenera i bazy używanej przez skrypt.
 ROOT = Path(__file__).resolve().parent
 CONTAINER = 'remote-db-env-test-postgis-1'
 DATABASE = 'psip'
 PT = 'ptgn ptkm ptlz ptnz ptpl ptrk ptso pttr ptut ptwp ptwz ptzb'.split()
 
+# Wywołanie klienta psql w kontenerze Dockera; przekazanie SQL i obsługa błędu procesu.
 def psql(query):
     result = subprocess.run(['docker', 'exec', '-i', CONTAINER, 'psql', '-X', '-U', 'psip', '-d', DATABASE, '-At', '-v', 'ON_ERROR_STOP=1'], input=query, text=True, encoding='utf-8', capture_output=True)
     if result.returncode:
         raise RuntimeError(result.stderr)
     return result.stdout
 
+# Walidacja konfiguracji: kontrola typów, zakresów oraz poprawności parametrów.
 def validate_config(c):
     if c.get('roads_mode', 'bipolar') not in ('bonus', 'bipolar'):
         raise ValueError('roads_mode: wymagane bonus albo bipolar')
@@ -41,6 +44,7 @@ def validate_config(c):
     if any(c['land_scores'][k] != 0 for k in ('ptwp', 'ptzb', 'ptkm', 'ptpl')):
         raise ValueError('Woda, zabudowa i komunikacja musza byc neutralne w K1')
 
+# Funkcja przetwarzająca jeden rekord wejściowy i zwracająca wynik oraz informacje kontrolne.
 def calculate(row, c):
     if row.get('h3_id') is None or not str(row['h3_id']).strip():
         raise ValueError('Brak ID H3')
@@ -81,6 +85,7 @@ def calculate(row, c):
                 contribution_roads=c['weights'][2]*roads/4,
                 contribution_buildings=c['weights'][3]*buildings/4, error='')
 
+# Obsługa argumentów konsoli, wybór środowiska i weryfikacja przed odczytem bazy.
 def main():
     global CONTAINER, DATABASE
     parser = argparse.ArgumentParser(description=__doc__)
@@ -105,6 +110,7 @@ def main():
     summaries = {}
     all_results = {}
     fingerprints = {}
+    # Przetwarzanie tabel siatek: kontrola schematu i danych, odczyt rekordów oraz zapis raportów.
     for resolution in (6, 7, 8):
         table = f'h3_r{resolution}'
         fingerprints[table] = psql(f"SELECT md5(string_agg(to_jsonb(h)::text, '' ORDER BY h3_id)) FROM grid.{table} h;").strip()
@@ -134,6 +140,7 @@ def main():
     print(json.dumps(report['tables'], indent=2))
     if any(s['invalid'] for s in summaries.values()):
         raise ValueError('Bledne wiersze w CSV; zapis zablokowany')
+    # Opcjonalny zapis wyników do bazy, wyłącznie w trybie --write; kopia wartości i skrypt wycofania zmian.
     if args.write:
         stamp = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')
         statements = ['BEGIN;', 'SET lock_timeout=\'10s\';']
@@ -156,3 +163,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

@@ -1,10 +1,12 @@
 -- Przejezdnosc -1..1; NULL oznacza brak obliczonego wyniku.
 -- Bez aktualizowania wynikow; migracja starego CHECK 0..1 na -1..1.
 \set ON_ERROR_STOP on
+-- Migracja schematu jest wykonywana w jednej transakcji, bez przeliczania wyników.
 BEGIN;
 DO $$
 DECLARE t text;
 BEGIN
+    -- Dodanie kolumny i właściwego ograniczenia zakresu we wszystkich trzech tabelach.
     FOREACH t IN ARRAY ARRAY['h3_r6','h3_r7','h3_r8'] LOOP
         IF to_regclass(format('grid.%I',t)) IS NULL THEN
             RAISE EXCEPTION 'Brak tabeli grid.%',t;
@@ -38,6 +40,7 @@ BEGIN
 END $$;
 COMMIT;
 
+-- Kontrola liczby komórek i liczby zapisanych wyników po migracji.
 SELECT 'h3_r6' AS siatka,count(*) AS komorki,count(przejezdnosc) AS z_wynikiem FROM grid.h3_r6
 UNION ALL SELECT 'h3_r7',count(*),count(przejezdnosc) FROM grid.h3_r7
 UNION ALL SELECT 'h3_r8',count(*),count(przejezdnosc) FROM grid.h3_r8;

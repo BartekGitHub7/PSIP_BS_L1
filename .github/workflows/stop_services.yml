@@ -1,3 +1,4 @@
+# Ręczne zatrzymanie PostGIS dla wybranego środowiska bez usuwania wolumenu.
 name: Stop Remote Database
 
 on:
@@ -16,6 +17,7 @@ on:
 permissions:
   contents: read
 
+# Runner lokalny odczytuje konfigurację wybranej gałęzi i zatrzymuje usługę.
 jobs:
   stop-db:
     runs-on: self-hosted

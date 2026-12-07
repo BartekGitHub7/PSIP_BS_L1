@@ -1,3 +1,4 @@
+# Automatyczne uruchamianie kontenera PostGIS dla gałęzi, na której nastąpił push.
 name: Start Remote Database
 
 on:
@@ -10,6 +11,7 @@ on:
 permissions:
   contents: read
 
+# Runner self-hosted wykonuje polecenia lokalnie; środowisko określa zestaw sekretów.
 jobs:
   start-db:
     runs-on: self-hosted
@@ -20,6 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Parametry bazy z sekretów GitHub trafiają do Compose; nazwa projektu izoluje środowiska.
       - name: Start PostGIS
         env:
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}

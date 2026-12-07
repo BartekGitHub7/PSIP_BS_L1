@@ -1,3 +1,4 @@
+-- Tworzenie widoków siatek H3 w dwóch układach współrzędnych. Widoki odczytują dane z tabel bazowych.
 BEGIN;
 
 DO $$

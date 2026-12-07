@@ -3,6 +3,7 @@
 -- Porownujemy przeciecie z powiatem, granice oraz bufor 10 cm.
 -- Dlugosci i odleglosci w metrach (EPSG:2180).
 
+-- CTE przygotowują granicę i wybrane obiekty liniowe; MATERIALIZED wymusza materializację wyniku.
 WITH p AS MATERIALIZED (
     SELECT ST_UnaryUnion(
         ST_Collect(ST_MakeValid(geom))
@@ -47,6 +48,7 @@ calc AS (
         ST_Intersects(b.geom, ST_Boundary(p.geom)) AS dotyka_granicy
     FROM b CROSS JOIN p
 )
+-- Zestawienie parametrów diagnostycznych dla każdego wybranego obiektu.
 SELECT warstwa, ogc_fid, typ_geometrii, poprawna_geometria, srid,
        round(dlugosc_oryg_m::numeric,3) AS dlugosc_oryg_m,
        round(dlugosc_w_powiecie_m::numeric,3) AS dlugosc_w_powiecie_m,

@@ -1,5 +1,6 @@
 -- Kontrola dwoch naprawianych warstw: 3 siatki, tylko odczyt.
 -- Oczekiwany wynik po udanej naprawie: 0 w kolumnach przekroczen.
+-- Budowa granicy i wspólnego zestawu rekordów z trzech siatek w celu porównania powierzchni.
 WITH powiat AS (
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) AS geom
     FROM public.powiat
@@ -25,6 +26,7 @@ pola AS (
            )) AS limit_m2
     FROM komorki k CROSS JOIN powiat p
 )
+-- Podsumowanie liczby przekroczeń i pozostałych miar kontrolnych według rozdzielczości.
 SELECT siatka,
        count(*) AS liczba_heksagonow,
        count(*) FILTER (

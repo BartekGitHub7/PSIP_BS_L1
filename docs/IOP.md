@@ -81,7 +81,9 @@ Kreskowanie oznacza pokrycie poniżej skonfigurowanego progu, ciemne obrysy rozd
 
 GUI łączy się z bazową tabelą także po wskazaniu wariantów `_2180` i `_3857`. Wszystkie trzy korzystają z tej samej kolumny wynikowej; nie zmieniano widoków. Wyniki dry-run są nakładane lokalnie według h3_id na istniejące kafelki i geometrię PostGIS. Wczytanie weryfikuje zakresy, liczbę/unikalność ID, zgodność IOP z kryteriami i wagami oraz odcisk danych bazowych. Brakujący rekord podglądu nie powoduje cichego pobrania starego wyniku z bazy. Ponowne połączenie z bazą usuwa lokalny podgląd. Zmiana skali lub źródła odrzuca spóźnione kafelki starego stylu. Panel boczny jest przewijany, żeby kontrolki były dostępne także w mniejszych oknach.
 
-### Demonstracja
+### Historyczny podgląd przed wdrożeniem
+
+Na bieżących danych skorzystaj z [instrukcji obrony](OBRONA.md). Poniższy katalog audytu należy do stanu sprzed zapisu IOP. Wczytanie starszego podglądu może zatrzymać się na sprawdzaniu odcisku tabel.
 
 Z katalogu repozytorium:
 
@@ -89,7 +91,7 @@ Z katalogu repozytorium:
 .\.venv-gui\Scripts\python.exe gui/main.py
 ```
 
-Połącz z lokalnym env-test (localhost:5444), wybierz R6/R7/R8, kliknij **Wczytaj wyniki dry-run…** i wskaż `output/iop/audit_20261103`. Włącz skalę kontrastową i opcjonalne tło lokalne. Kliknij komórkę kreskowaną i zwykłą. Przycisk **Pokaż wyniki z PostGIS** wraca do rzeczywistych wartości bazy (obecnie NULL).
+Połącz z lokalnym env-test (localhost:5444), wybierz R6/R7/R8, kliknij **Wczytaj wyniki dry-run…** i wskaż `output/iop/audit_20261103`. Włącz skalę kontrastową i opcjonalne tło lokalne. Kliknij komórkę kreskowaną i zwykłą. Przycisk **Pokaż wyniki z PostGIS** wraca do wartości PostGIS (w tej próbie historycznej były to NULL).
 
 Nowe mapy: `preview_r6_reference.png` / `preview_r6_contrast.png`, odpowiednio R7 i R8, a także `preview_r7_context.png`. CSV, porównania i `sensitivity_r7.png` są w tym samym katalogu.
 

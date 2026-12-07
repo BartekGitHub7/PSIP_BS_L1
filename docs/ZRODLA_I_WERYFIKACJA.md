@@ -1,5 +1,7 @@
 # Podstawa dokumentacji i zakres weryfikacji
 
+> Zapis historyczny. Wyniki bieżącej kontroli są w [audycie z 7.12.2026](STATUS.md).
+
 Dokumentację sporządzono 27.10.2026 na podstawie odczytanego kodu repozytorium, aktualnych dostarczonych plików GUI i wyników poleceń przekazanych przez użytkownika w toku pracy. To zapis stanu, a nie nowa analiza danych.
 
 ## Odczyt repozytorium

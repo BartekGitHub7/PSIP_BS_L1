@@ -2,6 +2,7 @@
 Wizualizacja od -1 do 1; BDOT pozostaje w bazie jako zrodlo obliczen.
 Kafelki MVT z PostGIS bez serwera HTTP i pobierania pelnych warstw.
 """
+# Importy: matematyka, obsługa okna Tkinter, połączenie z bazą, dekodowanie MVT i renderowanie obrazów.
 import math
 from iop_display import (passability_color, legend_value, preview_value, load_preview, NO_DATA_COLOR, RAMP)
 import json
@@ -27,11 +28,13 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.collections import PathCollection, LineCollection
 from matplotlib.path import Path
 
+# The source checkout and the Windows bundle use the same IOP model.
+sys.path.insert(0, str(FilePath(__file__).resolve().parents[1]))
+from map_tools import MapTools
+from map_layers import HALF_WORLD, WORLD, TILE_SIZE, EXTENT, ORTO_SOURCE, ortho_tile, scale_bar, tile_bounds, vector_tile
+
+# Konfiguracja mapy: kolory, parametry kafelków w Web Mercator i limity pamięci podręcznej.
 COLORS = ["#70a9d1", "#e49b55", "#86b875", "#b28bc4", "#df7777"]
-HALF_WORLD = 20037508.342789244
-WORLD = 2 * HALF_WORLD
-TILE_SIZE = 256
-EXTENT = 4096
 BUFFER = 64
 CACHE_LIMIT = 192  # około 48 MiB obrazów RGBA
 RENDER_LOCK = threading.Lock()  # Matplotlib nie jest bezpieczny wielowątkowo
@@ -42,6 +45,13 @@ THEME = dict(bg="#0b1120", panel="#111c2e", surface="#19283e",
              muted="#94a3b8", accent="#38bdf8", map="#0f172a")
 
 
+DARK_THEME = THEME.copy()
+LIGHT_THEME = dict(bg="#f1f5f9", panel="#ffffff", surface="#e2e8f0",
+                   hover="#cbd5e1", border="#94a3b8", text="#172033",
+                   muted="#475569", accent="#0369a1", map="#e5edf4")
+
+
+# Wygląd aplikacji: generowanie ikony i konfiguracja motywu interfejsu.
 def application_icon():
     """Ikona generowana z geometrii, bez zewnętrznych zasobów."""
     image = Image.new("RGBA",(256,256),(0,0,0,0))
@@ -89,6 +99,11 @@ def apply_dark_theme(root):
     style.configure("TEntry",fieldbackground=THEME["bg"],foreground=THEME["text"],
                     insertcolor=THEME["accent"],padding=7,borderwidth=1)
     style.map("TEntry",bordercolor=[("focus",THEME["accent"])])
+    style.configure("TCombobox", fieldbackground=THEME["bg"], foreground=THEME["text"])
+    style.map("TCombobox", fieldbackground=[("readonly", THEME["bg"])],
+              foreground=[("readonly", THEME["text"])])
+    root.option_add("*TCombobox*Listbox.background", THEME["bg"])
+    root.option_add("*TCombobox*Listbox.foreground", THEME["text"])
     style.configure("Treeview",background=THEME["bg"],fieldbackground=THEME["bg"],
                     foreground=THEME["text"],rowheight=32,borderwidth=0)
     style.map("Treeview",background=[("selected","#164e63")],foreground=[("selected","#f0f9ff")])
@@ -104,7 +119,7 @@ def apply_dark_theme(root):
     root._app_icon = ImageTk.PhotoImage(application_icon(),master=root)
     root.iconphoto(True,root._app_icon)
     if sys.platform == "win32":
-        root.after(100,lambda:dark_titlebar(root))
+        root.after(100, lambda: dark_titlebar(root))
 
 
 def dark_titlebar(window):
@@ -113,7 +128,7 @@ def dark_titlebar(window):
     try:
         import ctypes
         hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
-        enabled = ctypes.c_int(1)
+        enabled = ctypes.c_int(int(not getattr(window, "light_theme", False)))
         for attribute in (20,19):
             result = ctypes.windll.dwmapi.DwmSetWindowAttribute(
                 hwnd,attribute,ctypes.byref(enabled),ctypes.sizeof(enabled))
@@ -123,6 +138,7 @@ def dark_titlebar(window):
         pass
 
 
+# Odczyt metadanych warstwy z PostGIS: geometria, układ współrzędnych, zasięg i dostępne atrybuty.
 def describe_layer(connection, row, settings):
     schema, table, geom, srid = row
     srid = int(srid)
@@ -163,6 +179,7 @@ def describe_layer(connection, row, settings):
                 bounds=None if bounds[0] is None else tuple(map(float, bounds)))
 
 
+# Budowanie zapytania SQL dla kafelka wektorowego MVT. Nazwy tabel i kolumn składane są przez psycopg.sql.
 def tile_query(layer):
     # Indeksowana kolumna po LEWEJ stronie && pozostaje bez transformacji.
     # Transformujemy bufor kafelka do SRID tabeli. Geometrię wybranych
@@ -193,7 +210,22 @@ def tile_query(layer):
                  table=sql.Identifier(layer["schema"],layer["table"]))
 
 
+def tile_intersects(bounds, z, x, y):
+    if bounds is None:
+        return True
+    left, bottom, right, top = tile_bounds(z, x, y)
+    xmin, ymin, xmax, ymax = bounds
+    margin = (right - left) * BUFFER / EXTENT
+    return (left <= xmax + margin and right >= xmin - margin
+            and bottom <= ymax + margin and top >= ymin - margin)
+
+
+# Pobieranie kafelka zależnie od źródła: WMS, lokalna warstwa wektorowa lub PostGIS.
 def fetch_tile(layer, z, x, y):
+    if layer.get("ortho"):
+        return ortho_tile(z, x, y)
+    if "features" in layer:
+        return vector_tile(layer, z, x, y, paint_tile)
     # Kilkanaście odcinków na bok: bezpieczniejsza transformacja obwiedni
     # z Mercatora do lokalnego układu niż transformacja samych narożników.
     segment = WORLD / (2**z) / 16
@@ -219,6 +251,7 @@ def fetch_tile(layer, z, x, y):
     return image,len(blob),len(features)
 
 
+# Przygotowanie geometrii do rysowania: poligony (także z otworami), linie i punkty.
 def polygon_patch(polygon):
     polygon = orient(polygon, sign=1.0)
     vertices = []
@@ -253,6 +286,7 @@ def collect_parts(geometry, polygons, lines, points):
             collect_parts(part, polygons, lines, points)
 
 
+# Renderowanie kafelka do obrazu; dobór koloru i oznaczanie braku danych lub niskiego pokrycia.
 def paint_tile(features, color, thematic=False, scale_mode="reference", low_threshold=0.1):
     polygons, lines, points = [], [], []
     polygon_colors, line_colors, point_colors = [], [], []
@@ -299,7 +333,8 @@ def paint_tile(features, color, thematic=False, scale_mode="reference", low_thre
         return image
 
 
-class GISApp(tk.Tk):
+# Główna klasa aplikacji: stan mapy, kontrolki GUI, obsługa zdarzeń i zadania w tle.
+class GISApp(MapTools, tk.Tk):
     def __init__(self):
         super().__init__()
         apply_dark_theme(self)
@@ -314,6 +349,7 @@ class GISApp(tk.Tk):
         self.context_map=tk.BooleanVar(value=False)
         self.source_info=tk.StringVar(value="Źródło IOP: PostGIS")
         self.last_settings = {}
+        self.ortho_error = ""
         self.events = queue.Queue()
         self.tile_events = queue.Queue()
         self.pool = ThreadPoolExecutor(max_workers=3)
@@ -344,13 +380,15 @@ class GISApp(tk.Tk):
         ttk.Label(header,text="POSTGIS  ·  MVT",style="Badge.TLabel").pack(side="right")
         toolbar = ttk.Frame(self,padding=(16,10))
         toolbar.pack(fill="x",pady=(0,1))
-        self.add_button = ttk.Button(toolbar,text="Połącz z H3",style="Primary.TButton",command=self.open_database)
+        self.add_button = ttk.Button(toolbar,text="Zaloguj do PostGIS",style="Primary.TButton",command=self.open_database)
         self.add_button.pack(side="left")
         ttk.Button(toolbar,text="Dopasuj widok",command=self.fit_layers).pack(side="left",padx=(10,4))
         ttk.Button(toolbar,text="Odśwież mapę",command=self.clear_cache).pack(side="left",padx=4)
         ttk.Button(toolbar,text="＋",width=3,command=lambda:self.change_zoom(1)).pack(side="left",padx=(16,4))
         ttk.Button(toolbar,text="−",width=3,command=lambda:self.change_zoom(-1)).pack(side="left")
         ttk.Label(toolbar,text="Przesuwanie: lewy przycisk   ·   Zoom: kółko",style="Muted.TLabel").pack(side="right",padx=8)
+        tools_bar = ttk.Frame(self, padding=(14, 0))
+        tools_bar.pack(fill="x")
         layout = ttk.Panedwindow(self,orient="horizontal")
         layout.pack(fill="both",expand=True)
         side_holder=ttk.Frame(layout,width=340)
@@ -364,18 +402,23 @@ class GISApp(tk.Tk):
         side_window=self.sidebar_canvas.create_window((0,0),window=sidebar,anchor='nw')
         sidebar.bind('<Configure>',lambda e:self.sidebar_canvas.configure(scrollregion=self.sidebar_canvas.bbox('all')))
         self.sidebar_canvas.bind('<Configure>',lambda e:self.sidebar_canvas.itemconfigure(side_window,width=e.width))
-        ttk.Label(sidebar,text="ROZDZIELCZOŚĆ H3",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(sidebar,text="Wybierz R6, R7 lub R8. Na mapie widoczna jest wyłącznie jedna siatka.",
+        ttk.Label(sidebar,text="WARSTWY MAPY",style="Title.TLabel").pack(anchor="w")
+        ttk.Label(sidebar,text="R6, R7 i R8 przełączają siatkę. Warstwy wyżej na liście są rysowane na wierzchu.",
                    wraplength=290,style="Muted.TLabel").pack(anchor="w",pady=(8,10))
-        self.layer_tree = ttk.Treeview(sidebar,columns=("show","name"),show="headings",
-                                      selectmode="browse",height=3)
+        self.layer_tree = ttk.Treeview(sidebar,columns=("show","name"),show="tree headings",
+                                      selectmode="browse",height=8)
+        self.layer_tree.column("#0", width=47, stretch=False)
         self.layer_tree.heading("show",text="✓")
-        self.layer_tree.heading("name",text="Siatka")
+        self.layer_tree.heading("name",text="Warstwa / legenda")
         self.layer_tree.column("show",width=35,stretch=False,anchor="center")
-        self.layer_tree.column("name",width=220)
+        self.layer_tree.column("name",width=175)
         self.layer_tree.pack(fill="x",pady=(0,10))
-        self.layer_tree.bind("<<TreeviewSelect>>",self.layer_clicked)
-        ttk.Button(sidebar,text="Tabela wybranej siatki",command=self.show_attributes).pack(fill="x",pady=(0,5))
+        self.layer_tree.bind("<<TreeviewSelect>>", lambda _: self.update_layer_info())
+        self.layer_tree.bind("<ButtonRelease-1>", self.layer_clicked)
+        self.layer_tree.bind("<Return>", self.layer_clicked)
+        self.init_tools(tools_bar, sidebar)
+        self.legend_icons = []
+        ttk.Button(sidebar,text="Tabela wybranej warstwy",command=self.show_attributes).pack(fill="x",pady=(0,5))
         self.layer_info = tk.StringVar(value="Połącz się z bazą, aby wczytać siatki H3.")
         ttk.Label(sidebar,textvariable=self.layer_info,wraplength=290,style="Muted.TLabel").pack(anchor="w",pady=8)
         selected_frame = ttk.LabelFrame(sidebar,text="WYBRANY HEKSAGON",padding=12)
@@ -413,6 +456,8 @@ class GISApp(tk.Tk):
         ttk.Label(map_heading,text="EPSG:3857",style="Muted.TLabel").pack(side="right")
         self.map = tk.Canvas(map_panel,bg=THEME["map"],highlightthickness=0)
         self.map.pack(fill="both",expand=True)
+        self.map.bind("<Motion>", self.cursor_moved)
+        self.bind("<Escape>", self.cancel_map_mode)
         self.map.bind("<Configure>",lambda e:self.schedule_draw())
         self.map.bind("<ButtonPress-1>",self.pan_start)
         self.map.bind("<B1-Motion>",self.pan_move)
@@ -425,6 +470,7 @@ class GISApp(tk.Tk):
         self.after(100,self.process_events)
         self.after(50,self.process_tiles)
 
+    # Legenda i źródło wyników: skale barw oraz przełączanie podglądu i odczytu z bazy.
     def draw_legend(self):
         mode=self.scale_mode.get()
         bar=self.legend_bar
@@ -447,10 +493,14 @@ class GISApp(tk.Tk):
             layer.update(scale_mode=self.scale_mode.get(),context=self.context_map.get(),low_threshold=self.low_threshold,
                          preview=None if self.preview_data is None else self.preview_data.get(layer['table'],{}))
         self.draw_legend()
+        if hasattr(self, 'layer_tree'):
+            selected = self.selected_layer()
+            self.refresh_layer_tree(selected['key'] if selected else None)
         self.schedule_draw()
 
     def open_preview(self):
-        if not self.layers:
+        layers = [layer for layer in self.layers if layer['is_grid']]
+        if not layers:
             messagebox.showinfo('Dry-run','Najpierw połącz z siatkami H3 w env-test.')
             return
         folder=filedialog.askdirectory(title='Katalog z report.json i trzema plikami CSV')
@@ -458,7 +508,7 @@ class GISApp(tk.Tk):
             return
         def work():
             datasets,low,report=load_preview(folder)
-            for layer in self.layers:
+            for layer in layers:
                 if int(layer['settings'].get('port',0))!=5444 or layer['settings'].get('host') not in ('localhost','127.0.0.1'):
                     raise ValueError('Dry-run dozwolony tylko dla lokalnego env-test (5444).')
                 expected=report.get('source_fingerprints',{}).get(layer['table'])
@@ -483,6 +533,7 @@ class GISApp(tk.Tk):
         self.cell_info.set('Wyniki zapisane w bazie; kliknij heksagon.')
         self.change_display()
 
+    # Asynchroniczne zadania i kolejka wyników. Aktualizacje kontrolek są obsługiwane w głównym wątku Tkinter.
     def run_background(self, work, finished, failed=None):
         if self.busy:
             messagebox.showinfo("Trwa operacja", "Poczekaj na jej zakończenie.")
@@ -519,17 +570,14 @@ class GISApp(tk.Tk):
 
         self.after(100, self.process_events)
 
+    # Okno logowania do PostgreSQL: sprawdzenie połączenia i pobranie dostępnych siatek.
     def open_database(self):
         """Tylko polaczenie i wybor siatek H3; bez katalogu warstw BDOT."""
-        dialog = tk.Toplevel(self)
-        dialog.configure(background=THEME["panel"])
-        dialog.after(100,lambda:dark_titlebar(dialog))
-        dialog.title("Połącz z siatkami H3")
-        dialog.geometry("420x320")
-        dialog.transient(self)
-        dialog.grab_set()
-        form = ttk.Frame(dialog,padding=16)
-        form.pack(fill="both",expand=True)
+        if self.auth_button.instate(("!disabled",)):
+            self.logout_dialog()
+            return
+        dialog, form = self.modal("Zaloguj do PostGIS")
+        dialog.geometry("420x330")
         defaults = [
             ("Host","localhost"),("Port","5444"),("Baza","psip"),
             ("Użytkownik","psip"),("Hasło",""),
@@ -569,15 +617,29 @@ class GISApp(tk.Tk):
                     ).fetchall()
                     if len({row[1] for row in rows})!=3:
                         raise ValueError("W bazie muszą istnieć siatki grid.h3_r6, h3_r7 i h3_r8.")
-                    return [describe_layer(connection,row,settings) for row in rows]
+                    loaded = []
+                    for row in rows:
+                        layer = describe_layer(connection, row, settings)
+                        layer["fields"] = [name for name, in connection.execute(
+                            "SELECT column_name FROM information_schema.columns "
+                            "WHERE table_schema=%s AND table_name=%s AND column_name<>%s "
+                            "ORDER BY ordinal_position",
+                            (layer["schema"], layer["table"], layer["geom"]))]
+                        loaded.append(layer)
+                    return loaded, connection.execute("SELECT current_user").fetchone()[0]
 
-            def finished(loaded):
+            def finished(result):
+                loaded, user = result
                 if not dialog.winfo_exists():
                     return
                 self.last_settings={
                     label:var.get() for label,var in fields.items() if label!="Hasło"
                 }
-                self.layers=[]
+                fields["Hasło"].set("")
+                self.active_user.set(user)
+                self.auth_button.configure(state="normal")
+                self.add_button.configure(text="Sesja PostGIS")
+                self.layers[:] = [layer for layer in self.layers if "features" in layer]
                 self.preview_data=None
                 self.low_threshold=0.1
                 self.source_info.set("Źródło IOP: PostGIS")
@@ -600,10 +662,12 @@ class GISApp(tk.Tk):
             row=len(defaults),column=0,columnspan=2,sticky="ew",pady=(15,0)
         )
 
+    # Zarządzanie warstwami: dodawanie, wybór rozdzielczości, lista warstw i dopasowanie widoku.
     def add_layer(self, layer):
         self.serial+=1
-        layer.update(key=self.serial,color="#ffffff",
-                     visible=tk.BooleanVar(value=False))
+        local = "features" in layer
+        layer.update(key=self.serial, color=COLORS[(self.serial-1) % len(COLORS)] if local else "#ffffff",
+                     visible=tk.BooleanVar(value=local))
         layer.update(scale_mode=self.scale_mode.get(),context=self.context_map.get(),low_threshold=self.low_threshold,
                      preview=None if self.preview_data is None else self.preview_data.get(layer["table"],{}))
         self.layers.append(layer)
@@ -615,26 +679,41 @@ class GISApp(tk.Tk):
         if active is None:
             return
         for layer in self.layers:
-            layer["visible"].set(layer is active)
+            if layer["is_grid"]:
+                layer["visible"].set(layer is active)
         self.cache.clear()
         self.error_keys.clear()
         self.selected_hexagon = None
         self.map.delete("selected_hex")
         self.refresh_layer_tree(active["key"])
         self.cell_info.set("Kliknij heksagon, aby odczytać przejezdność.")
-        self.fit_layers()
+        if active["bounds"]:
+            self.fit_bounds([active["bounds"]])
 
     def selected_layer(self):
         selection=self.layer_tree.selection()
         return next((l for l in self.layers
-                     if selection and str(l["key"])==selection[0]),None)
+                     if selection and str(l["key"])==selection[0].split(":")[0]),None)
 
     def refresh_layer_tree(self, selected=None):
         for item in self.layer_tree.get_children():
             self.layer_tree.delete(item)
-        for layer in self.layers:
-            self.layer_tree.insert("","end",iid=str(layer["key"]),
-                values=("●" if layer["visible"].get() else "○",layer["table"].upper()))
+        self.legend_icons.clear()
+        for layer in reversed(self.layers):
+            key = str(layer["key"])
+            self.layer_tree.insert("", "end", iid=key, open=True,
+                values=("●" if layer["visible"].get() else "○", layer["table"]))
+            swatch = Image.new("RGB", (28, 10), layer["color"])
+            label = "Symbol warstwy"
+            if layer["is_grid"]:
+                mode = self.scale_mode.get()
+                for x in range(28):
+                    color = passability_color(legend_value(2*x/27-1, mode), mode)
+                    ImageDraw.Draw(swatch).line((x, 0, x, 9), fill=color)
+                label = "IOP ±1" if mode == "reference" else "IOP ±0,5 (nasycenie)"
+            icon = ImageTk.PhotoImage(swatch, master=self)
+            self.legend_icons.append(icon)
+            self.layer_tree.insert(key, "end", iid=key+":legend", image=icon, values=("", label))
         if selected is None:
             active=next((l for l in self.layers if l["visible"].get()),None)
             selected=active["key"] if active else None
@@ -647,6 +726,8 @@ class GISApp(tk.Tk):
         layer=self.selected_layer()
         if layer is None:
             self.layer_info.set("Połącz się z bazą, aby wczytać siatki H3.")
+        elif "features" in layer:
+            self.layer_info.set(f"{layer['table']} · {len(layer['features'])} obiektów · EPSG:3857")
         else:
             self.layer_info.set(f"Aktywna siatka: {layer['table'].upper()}\n"
                 "Przejezdność −1…+1; NULL = brak obliczeń."
@@ -655,13 +736,15 @@ class GISApp(tk.Tk):
 
     def layer_clicked(self,event=None):
         layer=self.selected_layer()
-        if layer and not layer["visible"].get():
+        if event and event.num == 1 and not self.layer_tree.identify_row(event.y):
+            return
+        if layer and layer["is_grid"] and not layer["visible"].get():
             self.choose_resolution(layer["table"])
 
     def fit_selected(self):
         layer = self.selected_layer()
-        if layer:
-            self.choose_resolution(layer["table"])
+        if layer and layer["bounds"]:
+            self.fit_bounds([layer["bounds"]])
 
     def fit_layers(self):
         self.fit_bounds([l["bounds"] for l in self.layers if l["visible"].get() and l["bounds"]])
@@ -674,10 +757,29 @@ class GISApp(tk.Tk):
         self.center = ((xmin+xmax)/2/WORLD+0.5, 0.5-(ymin+ymax)/2/WORLD)
         w,h = max(256,self.map.winfo_width()),max(256,self.map.winfo_height())
         fraction = max((xmax-xmin)/WORLD/w,(ymax-ymin)/WORLD/h,1e-10)
+        if xmin == xmax and ymin == ymax:
+            self.zoom_level = 17
+            self.schedule_draw()
+            return
         self.zoom_level = max(0,min(20,math.floor(math.log2(1/(fraction*TILE_SIZE*1.1)))))
         self.schedule_draw()
 
+    # Odczyt atrybutów warstwy w osobnym oknie z obsługą stronicowania danych.
     def show_attributes(self):
+        layer = self.selected_layer()
+        if layer and "features" in layer:
+            window, frame = self.modal("Atrybuty: " + layer["table"])
+            table = ttk.Treeview(frame, columns=layer["fields"], show="headings")
+            for field in layer["fields"]:
+                table.heading(field, text=field)
+                table.column(field, width=120)
+            for _, attrs in layer["features"]:
+                table.insert("", "end", values=[str(attrs.get(field, "")) for field in layer["fields"]])
+            scroll = ttk.Scrollbar(frame, command=table.yview)
+            table.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            table.pack(fill="both", expand=True)
+            return
         if self.busy:
             messagebox.showinfo("Tabela", "Poczekaj na zakończenie bieżącej operacji.")
             return
@@ -750,6 +852,7 @@ class GISApp(tk.Tk):
         ttk.Button(nav,text="Odśwież tabelę",command=load).pack(side="right")
         load()
 
+    # Harmonogram odrysowania mapy: ustalenie widocznych kafelków i zlecenie brakujących do pobrania.
     def schedule_draw(self):
         if self.closing:
             return
@@ -776,27 +879,22 @@ class GISApp(tk.Tk):
         self.visible_keys = set()
         self.map.delete("tile")
         self.map.delete("empty")
-        if not any(layer["visible"].get() for layer in self.layers):
+        if not self.ortho and not any(layer["visible"].get() for layer in self.layers):
             cx,cy = self.map.winfo_width()/2,self.map.winfo_height()/2
             title = "Połącz z siatkami H3" if not self.layers else "Wybierz rozdzielczość H3"
-            subtitle = "Kliknij Połącz z H3, aby wczytać R6, R7 i R8." if not self.layers else "Wybierz jedną z siatek w panelu po lewej."
+            subtitle = "Zaloguj się do PostGIS lub wczytaj własne warstwy SHP." if not self.layers else "Wybierz jedną z siatek w panelu po lewej."
             self.map.create_text(cx,cy-16,text=title,fill=THEME["text"],font=("Segoe UI",20,"bold"),tags="empty")
             self.map.create_text(cx,cy+24,text=subtitle,fill=THEME["muted"],font=("Segoe UI",10),width=max(200,self.map.winfo_width()-80),tags="empty")
         self.photos.clear()
         cached = 0
-        for layer in self.layers:
-            if not layer["visible"].get():
-                continue
+        layers = [layer for layer in self.layers if layer["visible"].get()]
+        if self.ortho:
+            layers.insert(0, dict(key="ortho", ortho=True, bounds=None))
+        for layer in layers:
             for z,x,y,px,py in tiles:
-                # Nie pytamy o kafelki poza zasięgiem warstwy (z buforem).
-                if layer["bounds"]:
-                    span = WORLD/(2**z)
-                    xmin,ymin,xmax,ymax = layer["bounds"]
-                    margin = span*BUFFER/EXTENT
-                    tx,ty = x*span-HALF_WORLD,HALF_WORLD-y*span
-                    if tx> xmax+margin or tx+span<xmin-margin or ty<ymin-margin or ty-span>ymax+margin:
-                        continue
-                key = (layer["key"],z,x,y,self.style_revision)
+                if not tile_intersects(layer["bounds"], z, x, y):
+                    continue
+                key = (layer["key"], z, x, y, 0 if layer.get("ortho") else self.style_revision)
                 self.visible_keys.add(key)
                 if key in self.cache:
                     image = self.cache.pop(key)
@@ -805,20 +903,28 @@ class GISApp(tk.Tk):
                     self.photos.append(photo)
                     self.map.create_image(px,py,anchor="nw",image=photo,tags="tile")
                     cached += 1
-                elif key not in self.pending and key not in self.error_keys:
+                elif (key not in self.pending and key not in self.error_keys
+                      and not (self.logout_pending and "settings" in layer)):
                     wanted.append((abs(px-self.map.winfo_width()/2)+abs(py-self.map.winfo_height()/2),
                                    layer,key,z,x,y))
         wanted.sort(key=lambda item:item[0])
         # Kolejka nie rośnie przy szybkim zoomie. Maksymalnie trzy aktywne kafelki.
-        for _,layer,key,z,x,y in wanted[:max(0,3-len(self.pending))]:
+        for _, layer, key, z, x, y in wanted:
+            if len(self.pending) >= 3:
+                break
+            if layer.get("ortho") and any(pending[0] == "ortho" for pending in self.pending):
+                continue
             self.pending.add(key)
             future = self.pool.submit(fetch_tile,dict(layer),z,x,y)
             future.add_done_callback(lambda f,k=key:self.tile_done(k,f))
         self.draw_selected_hexagon()
+        self.draw_overlays()
         self.status.set(f"MVT | EPSG:3857 | zoom {self.zoom_level} | widoczne kafelki: {cached} | "
                         f"pobieranie: {len(self.pending)} | transfer: {self.bytes_received/1024:.0f} KiB"
-                        + (f" | Błędy: {self.tile_errors} — {self.last_error[:140]}" if self.tile_errors else ""))
+                        + (f" | Błędy: {self.tile_errors} — {self.last_error[:140]}" if self.tile_errors else "")
+                        + (f" | Ortofotomapa niedostępna: {self.ortho_error}" if self.ortho and self.ortho_error else ""))
 
+    # Odbiór wyników renderowania oraz aktualizacja pamięci podręcznej i widoku.
     def tile_done(self,key,future):
         try:
             self.tile_events.put((key,future.result(),None))
@@ -831,6 +937,16 @@ class GISApp(tk.Tk):
             while True:
                 key,result,error = self.tile_events.get_nowait()
                 self.pending.discard(key)
+                if key[0] == "ortho":
+                    if self.ortho:
+                        if error:
+                            self.error_keys.add(key)
+                            self.ortho_error = error[:100]
+                        else:
+                            self.cache[key] = result[0]
+                            self.trim_tile_cache()
+                    changed = True
+                    continue
                 if not any(l["key"]==key[0] for l in self.layers):
                     changed = True
                     continue
@@ -847,15 +963,7 @@ class GISApp(tk.Tk):
                     image,nbytes,count = result
                     self.bytes_received += nbytes
                     self.cache[key] = image
-                    # Bieżący widok pozostaje w pamięci; limit dotyczy także
-                    # rezerwy kafelków poza ekranem. Bez pętli pobierz/usuń
-                    # przy wielu jednocześnie włączonych warstwach.
-                    limit = max(CACHE_LIMIT,len(self.visible_keys)+32)
-                    for old_key in list(self.cache):
-                        if len(self.cache)<=limit:
-                            break
-                        if old_key not in self.visible_keys:
-                            del self.cache[old_key]
+                    self.trim_tile_cache()
                 changed = True
         except queue.Empty:
             pass
@@ -864,6 +972,15 @@ class GISApp(tk.Tk):
         if not self.closing:
             self.after(50,self.process_tiles)
 
+    def trim_tile_cache(self):
+        limit = max(CACHE_LIMIT, len(self.visible_keys) + 32)
+        for key in list(self.cache):
+            if len(self.cache) <= limit:
+                break
+            if key not in self.visible_keys:
+                del self.cache[key]
+
+    # Przesuwanie mapy myszą; rozróżnienie przeciągnięcia i pojedynczego kliknięcia.
     def pan_start(self,event):
         self.drag=(event.x,event.y)
         self.pan_origin=(event.x,event.y)
@@ -884,19 +1001,22 @@ class GISApp(tk.Tk):
         self.map.move("tile",dx,dy)
         self.map.move("selected_hex",dx,dy)
         self.drag=(event.x,event.y)
+        self.cursor_moved(event)
+        self.draw_overlays()
 
     def pan_end(self,event):
         clicked=not self.pan_moved
         self.drag=None
         self.pan_origin=None
-        self.map.configure(cursor="")
+        self.map.configure(cursor="crosshair" if self.map_mode else "")
         self.schedule_draw()
-        if clicked:
+        if clicked and not self.tool_click(event.x, event.y):
             self.inspect_cell(event.x,event.y)
 
+    # Identyfikacja komórki po kliknięciu i prezentacja odczytanych danych w panelu.
     def inspect_cell(self,x,y):
         """Odczyt konkretnego H3 z PostGIS, bez modyfikacji danych."""
-        layer=next((l for l in self.layers if l["visible"].get()),None)
+        layer=next((l for l in self.layers if l.get("is_grid", True) and l["visible"].get()),None)
         if not layer:
             return
         if self.busy:
@@ -966,6 +1086,7 @@ class GISApp(tk.Tk):
 
         self.run_background(work,finished)
 
+    # Rysowanie obrysu wybranej komórki na tle kafelków.
     def draw_selected_hexagon(self):
         """Podswietl obrys wybranej komorki na aktualnym widoku mapy."""
         self.map.delete("selected_hex")
@@ -995,6 +1116,7 @@ class GISApp(tk.Tk):
                 )
         self.map.tag_raise("selected_hex")
 
+    # Zmiana poziomu powiększenia mapy oraz odświeżanie pamięci podręcznej.
     def wheel(self,event):
         if event.delta:
             self.change_zoom(1 if event.delta>0 else -1,event.x,event.y)
@@ -1021,12 +1143,71 @@ class GISApp(tk.Tk):
         self.last_error = ""
         self.schedule_draw()
 
+    # Przełączanie motywu jasnego i ciemnego.
+    def set_theme(self, light):
+        self.light_theme = light
+        THEME.update(LIGHT_THEME if light else DARK_THEME)
+        apply_dark_theme(self)
+        for widget, color in ((self.map, "map"), (self.sidebar_canvas, "panel"), (self.legend_bar, "panel")):
+            widget.configure(background=THEME[color])
+        self.draw_legend()
+        self.schedule_draw()
+
+    def theme_dialog_titlebar(self, window):
+        if sys.platform == "win32":
+            window.after_idle(lambda: dark_titlebar(window) if window.winfo_exists() else None)
+
+    # Złożenie aktualnego widoku z kafelków i przekazanie obrazu oraz legendy do eksportu PDF.
+    def export_view(self, filename):
+        from map_export import export_pdf
+        width, height = self.map.winfo_width(), self.map.winfo_height()
+        tiles = list(self.visible_tiles())
+        layers = [dict(layer) for layer in self.layers if layer["visible"].get()]
+        use_ortho = self.ortho
+        ortho_cache = {(z, x, y): self.cache[("ortho", z, x, y, 0)]
+                       for z, x, y, _, _ in tiles if ("ortho", z, x, y, 0) in self.cache}
+        center, zoom = self.center, self.zoom_level
+        background = THEME["map"]
+        scale_mode = self.scale_mode.get()
+
+        def work():
+            image = Image.new("RGBA", (width, height), background)
+            ortho_failed = False
+            ortho_visible = False
+            if use_ortho:
+                for z, x, y, px, py in tiles:
+                    tile = ortho_cache.get((z, x, y))
+                    if tile is None and not ortho_failed:
+                        try:
+                            tile, _, _ = ortho_tile(z, x, y)
+                        except Exception:
+                            ortho_failed = True
+                    if tile is not None:
+                        image.alpha_composite(tile, (px, py))
+                        ortho_visible = True
+            for layer in layers:
+                for z, x, y, px, py in tiles:
+                    if not tile_intersects(layer["bounds"], z, x, y):
+                        continue
+                    tile, _, _ = fetch_tile(layer, z, x, y)
+                    image.alpha_composite(tile, (px, py))
+            export_pdf(filename, image, layers, scale_bar(center, zoom), scale_mode,
+                       ORTO_SOURCE if ortho_visible else None, RENDER_LOCK)
+            return ortho_failed
+
+        def done(ortho_failed):
+            note = "\nNie udało się pobrać wszystkich kafelków ortofotomapy." if ortho_failed else ""
+            messagebox.showinfo("PDF", f"Zapisano {filename}{note}", parent=self)
+
+        self.run_background(work, done)
+
     def close_app(self):
         self.closing = True
         self.pool.shutdown(wait=False,cancel_futures=True)
         self.destroy()
 
 
+# Punkt wejścia programu: obsługa argumentów i uruchomienie głównego okna aplikacji.
 def main():
     parser = argparse.ArgumentParser(description="PSIP Map — przeglądarka PostGIS")
     parser.add_argument("--write-icon",metavar="PATH",help="Zapisz ikonę ICO bez otwierania GUI")

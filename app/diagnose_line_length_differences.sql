@@ -5,6 +5,7 @@
 -- Zero wierszy w szczegolach wskazuje, ze nie stwierdzono roznic > 0.001 m
 -- na poziomie pojedynczego obiektu (nawet jesli suma roznic jest niezerowa).
 
+-- Tabela tymczasowa przechowuje różnice długości dla konkretnych obiektów.
 CREATE TEMP TABLE audit_line_object_diffs (
     siatka text NOT NULL,
     warstwa text NOT NULL,
@@ -20,6 +21,7 @@ DECLARE
     lyr record;
     inserted_rows bigint;
 BEGIN
+    -- Osobna kontrola każdej rozdzielczości; komórki są przycinane do granicy powiatu.
     FOREACH grid_name IN ARRAY ARRAY['h3_r6', 'h3_r7', 'h3_r8']
     LOOP
         DROP TABLE IF EXISTS pg_temp.audit_line_clipped_cells;
@@ -41,6 +43,7 @@ BEGIN
         CREATE INDEX ON audit_line_clipped_cells USING gist (geom);
         ANALYZE audit_line_clipped_cells;
 
+        -- Przetwarzanie warstw, w których wcześniejsza kontrola wykryła rozbieżności.
         FOR lyr IN
             SELECT warstwa
             FROM (VALUES
