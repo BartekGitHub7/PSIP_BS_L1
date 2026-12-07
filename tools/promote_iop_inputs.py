@@ -7,6 +7,7 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 
+# Parametry uruchomienia i zabezpieczenie gałęzi przy zapisie do QA.
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--write',action='store_true')
 p.add_argument('--database',choices=['psip','iop_rehearsal_20261103'],default='psip')
@@ -15,9 +16,11 @@ root=Path(__file__).resolve().parents[1]
 branch=subprocess.check_output(['git','branch','--show-current'],cwd=root,text=True).strip()
 if a.write and a.database=='psip' and branch!='env-qa':
     raise ValueError('Production QA data promotion requires env-qa branch')
+# Odczyt konfiguracji połączenia z kontenera i otwarcie sesji PostgreSQL.
 def connect(env,port,database):
     password=subprocess.check_output(['docker','exec',f'remote-db-{env}-postgis-1','printenv','POSTGRES_PASSWORD'],text=True).strip()
     return psycopg.connect(host='localhost',port=port,dbname=database,user='psip',password=password)
+# Porównanie danych wejściowych TEST i QA w transakcjach; domyślnie bez trwałego zapisu.
 with connect('env-test',5444,'psip') as source,connect('env-qa',5445,a.database) as target:
     source.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
     target.execute("SET lock_timeout='10s'")

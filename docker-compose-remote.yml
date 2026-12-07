@@ -1,8 +1,10 @@
+# Konfiguracja instancji PostGIS używana przez workflow dla test, QA i main.
 services:
   postgis:
     image: psip_bs_l1-postgis:latest
     pull_policy: never
 
+    # Poświadczenia i port z danego środowiska muszą być przekazane jako zmienne.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Brak POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Brak POSTGRES_PASSWORD}
@@ -11,6 +13,7 @@ services:
     ports:
       - "${POSTGRES_PORT:?Brak POSTGRES_PORT}:5432"
 
+    # Dane PostgreSQL pozostają w nazwanym wolumenie, niezależnym od kontenera.
     volumes:
       - pgdata:/var/lib/postgresql/data
 

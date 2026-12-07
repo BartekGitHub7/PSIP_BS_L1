@@ -12,11 +12,13 @@ sys.path.insert(0, str(ROOT / 'gui'))
 import main as gui
 import psycopg
 
+# Konfiguracja testu integracyjnego: środowisko, baza i katalog referencyjnych CSV.
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--environment', choices=['env-test','env-qa'], default='env-test')
 p.add_argument('--database', default='psip')
 p.add_argument('--expected', type=Path, default=ROOT/'output/iop/audit_20261103')
 a = p.parse_args()
+# Ustalenie połączenia na podstawie wybranego kontenera; sesja pracuje tylko do odczytu.
 container = 'remote-db-' + a.environment + '-postgis-1'
 password = subprocess.check_output(['docker','exec',container,'printenv','POSTGRES_PASSWORD'], text=True).strip()
 settings = dict(host='localhost', port=5444 if a.environment=='env-test' else 5445, dbname=a.database, user='psip', password=password, options='-c default_transaction_read_only=on')
@@ -24,6 +26,7 @@ checks = []
 with psycopg.connect(**settings) as conn:
     for r in (6,7,8):
         table = f'h3_r{r}'
+        # Wczytanie referencyjnych wyników CSV dla porównania z odczytem bazy.
         with (a.expected/(table+'.csv')).open(encoding='utf-8') as f:
             expected = {v['h3_id']: float(v['iop']) for v in csv.DictReader(f)}
         actual = dict(conn.execute(gui.sql.SQL('SELECT h3_id::text,przejezdnosc FROM {}').format(gui.sql.Identifier('grid',table))).fetchall())

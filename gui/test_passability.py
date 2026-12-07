@@ -4,6 +4,7 @@ import unittest
 from main import NO_DATA_COLOR, passability_color
 
 
+# Testy jednostkowe funkcji przypisującej kolor do wartości liczbowej.
 class PassabilityColorTests(unittest.TestCase):
     def test_endpoints_and_zero(self):
         self.assertEqual(passability_color(-1), "#d73027")
@@ -26,6 +27,7 @@ class PassabilityColorTests(unittest.TestCase):
                 self.assertLessEqual(abs((colors[1][c]-colors[0][c])
                                      -(colors[2][c]-colors[1][c])),1)
 
+    # Wartości nieprawidłowe i spoza zakresu muszą otrzymać kolor braku danych.
     def test_nodata_and_outside_range(self):
         for value in (None,float("nan"),float("inf"),-1.01,1.01,"x"):
             with self.subTest(value=value):

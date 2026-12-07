@@ -1,5 +1,7 @@
+# Budowanie paczki Windows i udostępnianie jej jako artefaktu GitHub Actions.
 name: Build Windows GUI
 
+# Wyzwalacze: ręczne uruchomienie lub push na wskazaną gałąź i ścieżki.
 on:
   workflow_dispatch:
   push:
@@ -14,6 +16,7 @@ on:
 permissions:
   contents: read
 
+# Runner Windows pobiera kod, instaluje Pythona, buduje EXE i zapisuje artefakt.
 jobs:
   build:
     runs-on: windows-latest

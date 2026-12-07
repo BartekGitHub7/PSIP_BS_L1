@@ -1,3 +1,4 @@
+# Testy jednostkowe funkcji obliczeniowej, walidacji konfiguracji i bezpieczeństwa trybu dry-run.
 import copy
 import json
 from pathlib import Path
@@ -6,6 +7,7 @@ from iop import calculate, validate_config, PT
 
 C = json.loads(Path(__file__).with_name('iop_config.json').read_text())
 
+# Przykładowy rekord testowy tworzony w pamięci, bez odczytu rzeczywistej bazy.
 def row():
     r = {'h3_id': 'test', 'hex_area': 1000000, 'ot_adja_a_area_m2': 1000000}
     r.update({'ot_' + k + '_a_area_m2': 0 for k in PT})
@@ -14,6 +16,7 @@ def row():
         r[k] = 0
     return r
 
+# Podstawowe testy poprawności wyników, zakresów oraz błędnych danych wejściowych.
 class IOPTests(unittest.TestCase):
     def test_formula(self):
         v = calculate(row(), C)
@@ -64,6 +67,7 @@ class IOPTests(unittest.TestCase):
             c=copy.deepcopy(C); c[key]=value
             with self.assertRaises(ValueError): validate_config(c)
 
+# Testy regresji utrwalające oczekiwane zachowanie po audycie modelu.
 class AuditRegressionTests(unittest.TestCase):
     def test_new_parameters_rejected(self):
         for key,values in [('ditch_factor',[-1,1.01,float('nan'),float('inf'),True,'0.25']),('roads_mode',['typo','BONUS',None])]:
@@ -112,6 +116,7 @@ class AuditRegressionTests(unittest.TestCase):
                 r=row();r[key]=v;scores.append(calculate(r,C)['iop'])
             self.assertEqual(scores,sorted(scores,reverse=True))
 
+# Symulacja bazy za pomocą mocków: sprawdzenie, czy tryb domyślny nie wykonuje zapisu.
 class DryRunSafetyTests(unittest.TestCase):
     def test_default_path_only_reads_database(self):
         import tempfile

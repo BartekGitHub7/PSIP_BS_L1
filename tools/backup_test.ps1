@@ -7,12 +7,14 @@ param(
     [string]$DatabaseUser = 'psip'
 )
 $ErrorActionPreference = 'Stop'
+# Przygotowanie katalogu kopii oraz unikalnej nazwy archiwum z datą i czasem.
 $backupDirectory = Join-Path (Get-Location) 'backups'
 New-Item -ItemType Directory -Force -Path $backupDirectory | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $archiveName = "${Container}_${stamp}.dump"
 $archiveInContainer = "/tmp/$archiveName"
 $destination = Join-Path $backupDirectory $archiveName
+# Ochrona przed nadpisaniem istniejącego pliku kopii.
 if (Test-Path -LiteralPath $destination) {
     throw "Kopia o tej nazwie już istnieje: $destination"
 }
@@ -28,6 +30,7 @@ if ($info.Length -eq 0) { throw 'Plik kopii jest pusty.' }
 $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $destination
 $hashLine = "$($hash.Hash)  $archiveName"
 Set-Content -LiteralPath "$destination.sha256" -Value $hashLine -Encoding Ascii
+# Podsumowanie wyniku, rozmiaru i skrótu SHA256 archiwum.
 Write-Host "Zapisano: $destination"
 Write-Host "Rozmiar: $($info.Length) bajtów"
 Write-Host "SHA256: $($hash.Hash)"

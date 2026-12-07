@@ -1,3 +1,4 @@
+# Testy sposobu prezentacji wyników, wczytywania podglądu i renderowania mapy.
 import csv
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ import numpy as np
 from iop_display import passability_color,display_position,legend_value,load_preview,preview_value,NO_DATA_COLOR
 from main import paint_tile
 
+# Kontrola skali kontrastowej, odwracalności legendy oraz obsługi nieprawidłowych wartości.
 class DisplayAuditTests(unittest.TestCase):
     def test_contrast_keeps_zero_and_saturates_fixed_endpoints(self):
         self.assertEqual(passability_color(0,'contrast'),'#ffffff')
@@ -24,6 +26,7 @@ class DisplayAuditTests(unittest.TestCase):
     def test_contrast_invalid_values_remain_nodata(self):
         for value in (None,float('nan'),float('inf'),1.001,-1.001,'bad'):
             self.assertEqual(passability_color(value,'contrast'),NO_DATA_COLOR)
+    # Sprawdzenie, czy lokalny podgląd nie miesza danych z wartościami zapisanymi w bazie.
     def test_preview_never_falls_back_to_database_value(self):
         self.assertEqual(preview_value({'preview':{}},'missing',.9,.2),(None,.2))
         self.assertEqual(preview_value({},'id',.9,.2),(.9,.2))
@@ -34,6 +37,7 @@ class DisplayAuditTests(unittest.TestCase):
         feature['properties']['coverage']=.001
         b=np.asarray(paint_tile([feature],'white',True,'contrast'))
         self.assertFalse(np.array_equal(a,b));self.assertEqual(feature['properties']['przejezdnosc'],.2)
+    # Tymczasowe pliki sprawdzają walidację raportu i identyfikatorów.
     def test_preview_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder=Path(tmp);report=dict(mode='dry-run',config=dict(low_coverage=.1,weights=[1.6,1.2,.8,.4]),tables={f'h3_r{r}':dict(count=1) for r in (6,7,8)})

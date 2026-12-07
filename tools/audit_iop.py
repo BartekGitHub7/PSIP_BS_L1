@@ -1,4 +1,5 @@
 """Reproducible read-only model audit, sensitivity study and H3 map exports."""
+# Niezależny audyt modelu: odczyt danych, badanie wariantów i generowanie raportów bez zapisu do bazy.
 import argparse
 import copy
 import csv
@@ -22,11 +23,13 @@ from iop_display import passability_color
 
 FIELDS=['h3_id','iop','k_land','k_hydro','k_roads','k_buildings','coverage','low_coverage','very_low_coverage','hydro_driver','hydro_saturated','contribution_land','contribution_hydro','contribution_roads','contribution_buildings','error']
 
+# Zapis tabel wynikowych do CSV.
 def write_csv(path,rows,fields=None):
     with path.open('w',encoding='utf-8',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=fields or list(rows[0]))
         writer.writeheader();writer.writerows(rows)
 
+# Przygotowanie wariantów konfiguracji używanych do porównań.
 def scenarios(config):
     values={'audited':copy.deepcopy(config)}
     for name,road,ditch in [('original_v1','bipolar',1),('roads_bonus_only','bonus',1),('ditch_only','bipolar',.25)]:
@@ -45,6 +48,7 @@ def scenarios(config):
     for c in values.values():validate_config(c)
     return values
 
+# Wyznaczanie rang wartości do porównań wyników.
 def rank(values):
     values=np.asarray(values);ordered=np.argsort(values);ranks=np.empty(len(values),float)
     start=0
@@ -54,6 +58,7 @@ def rank(values):
         ranks[ordered[start:end]]=(start+end-1)/2;start=end
     return ranks
 
+# Renderowanie mapy wyników dla wskazanej siatki i sposobu prezentacji.
 def draw_map(rows,results,resolution,mode,destination,context,low_threshold=0.1):
     patches=[];colors=[];low=[]
     for row,r in zip(rows,results):
@@ -94,6 +99,7 @@ def draw_map(rows,results,resolution,mode,destination,context,low_threshold=0.1)
     fig.supxlabel(note+'\nModel przybliżony; kolor nie jest gwarancją przejazdu. Kreskowanie oznacza małe pokrycie, nie niskie IOP.',fontsize=9,color='#334155')
     fig.savefig(destination,dpi=170,facecolor='white');plt.close(fig)
 
+# Uruchomienie audytu, przygotowanie katalogu wynikowego i odczyt konfiguracji.
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=ROOT/'output/iop/audit_20261103')
@@ -102,6 +108,7 @@ def main():
     out=args.output;out.mkdir(parents=True,exist_ok=True)
     config=json.loads((ROOT/'app/iop_config.json').read_text());variants=scenarios(config)
     summaries={};details={};comparison=[];fingerprints={};before={}
+    # Osobna analiza każdej rozdzielczości w spójnej migawce danych.
     for resolution in (6,7,8):
         table=f'h3_r{resolution}'
         # One read-only repeatable-read snapshot for attributes, geometry and fingerprint.

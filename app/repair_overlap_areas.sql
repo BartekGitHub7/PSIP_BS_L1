@@ -3,6 +3,7 @@
 -- Nie modyfikuje danych zrodlowych ani pozostalych kolumn.
 -- Calosc dziala w transakcji; nieudana walidacja oznacza ROLLBACK.
 
+-- Rozpoczęcie transakcji i utworzenie tabeli audytowej dla wartości sprzed korekty.
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS audit;
@@ -50,6 +51,7 @@ BEGIN
         END LOOP;
     END LOOP;
 
+    -- Przygotowanie jednolitej i poprawnej geometrii granicy powiatu.
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom)))
     INTO powiat_geom
     FROM public.powiat;

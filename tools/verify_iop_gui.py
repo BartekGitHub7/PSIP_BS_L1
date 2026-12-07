@@ -14,6 +14,7 @@ from iop_display import load_preview
 import psycopg
 
 
+# Test integracji bazy PostGIS, kafelków MVT, podglądu CSV i interfejsu GUI.
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preview',type=Path,default=ROOT/'output/iop/audit_20261103')
@@ -24,6 +25,7 @@ def main():
     datasets,low,report=load_preview(args.preview)
     all_layers=[];checks=[]
     with psycopg.connect(**settings) as conn:
+        # Sprawdzenie danych i identyfikacji komórek dla wszystkich trzech siatek.
         for resolution in (6,7,8):
             table=f'h3_r{resolution}'
             layers=[gui.describe_layer(conn,('grid',t,'geom',s),settings) for t,s in [(table,2180),(table+'_2180',2180),(table+'_3857',3857)]]

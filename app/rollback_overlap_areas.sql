@@ -1,5 +1,6 @@
 -- Opcjonalne odtworzenie dwoch kolumn z audytowego backupu.
 -- Uruchamiaj wylacznie, jesli konieczne jest cofniecie naprawy.
+-- Transakcja przywraca wartości z wcześniej utworzonej kopii audytowej.
 BEGIN;
 
 DO $$
@@ -11,6 +12,7 @@ BEGIN
         RAISE EXCEPTION 'Nie znaleziono tabeli audit.bdot_overlap_area_backup';
     END IF;
 
+    -- Aktualizacja właściwych kolumn w każdej siatce przez dopasowanie identyfikatora H3.
     FOREACH grid_name IN ARRAY ARRAY['h3_r6', 'h3_r7', 'h3_r8']
     LOOP
         EXECUTE format(
