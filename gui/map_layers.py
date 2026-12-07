@@ -14,6 +14,7 @@ from shapely.geometry import box, mapping, shape
 from shapely.ops import transform
 from shapely.strtree import STRtree
 
+# Parametry układu EPSG:3857, transformacje współrzędnych i konfiguracja źródła WMS.
 HALF_WORLD = 20037508.342789244
 WORLD = 2 * HALF_WORLD
 TILE_SIZE = 256
@@ -24,12 +25,14 @@ ORTO_SOURCE = "Ortofotomapa: Geoportal / GUGiK"
 ORTO_URL = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution"
 
 
+# Wyznaczenie zasięgu kafelka na podstawie poziomu zoomu i jego indeksów x/y.
 def tile_bounds(z, x, y):
     span = WORLD / 2**z
     left, top = x * span - HALF_WORLD, HALF_WORLD - y * span
     return left, top - span, left + span, top
 
 
+# Pobranie ortofotomapy przez WMS GetMap i buforowanie ostatnich kafelków.
 @lru_cache(maxsize=96)
 def ortho_tile(z, x, y):
     params = dict(SERVICE="WMS", VERSION="1.3.0", REQUEST="GetMap",
@@ -44,6 +47,7 @@ def ortho_tile(z, x, y):
         return image.convert("RGBA"), len(data), 0
 
 
+# Budowa lokalnej warstwy wektorowej z obiektami, atrybutami, zasięgiem i indeksem STRtree.
 def make_vector(name, features, fields, **extra):
     geometries = [geometry for geometry, _ in features]
     bounds = (min(g.bounds[0] for g in geometries), min(g.bounds[1] for g in geometries),
@@ -52,6 +56,7 @@ def make_vector(name, features, fields, **extra):
                 bounds=bounds, is_grid=False, has_passability=False, **extra)
 
 
+# Odczyt SHP wraz z atrybutami DBF oraz transformacja geometrii do EPSG:3857.
 def read_shp(path, assumed_crs=None):
     path = Path(path)
     prj = path.with_suffix(".prj")
@@ -68,6 +73,7 @@ def read_shp(path, assumed_crs=None):
     return make_vector(path.stem, [(g, a) for g, a in features if not g.is_empty], fields)
 
 
+# Zapis punktów do SHP wraz z informacją o układzie i kodowaniu; bez nadpisywania zestawu plików.
 def write_points(path, features):
     path = Path(path).with_suffix(".shp")
     if any(path.with_suffix(ext).exists() for ext in (".shp", ".shx", ".dbf", ".prj", ".cpg")):
@@ -82,6 +88,7 @@ def write_points(path, features):
     return path
 
 
+# Wybór geometrii z indeksu przestrzennego, przycięcie do kafelka i przygotowanie do renderowania.
 def vector_tile(layer, z, x, y, paint):
     left, bottom, right, top = tile_bounds(z, x, y)
     span = right - left
@@ -100,6 +107,7 @@ def vector_tile(layer, z, x, y, paint):
     return paint(features, layer["color"]), 0, len(features)
 
 
+# Obliczenie odległości geodezyjnej na elipsoidzie i dobranie długości podziałki mapy.
 def distance(start, end):
     a, b = TO_GEO.transform(*start), TO_GEO.transform(*end)
     return GEOD.inv(*a, *b)[2]

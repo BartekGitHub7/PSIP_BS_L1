@@ -1,3 +1,4 @@
+-- Agregacja przestrzenna BDOT10k do siatek H3. Blok PL/pgSQL wykonuje obliczenia dla R6, R7 i R8.
 DO $$
 DECLARE
     grid_name text;
@@ -27,10 +28,12 @@ BEGIN
             grid_name
         );
 
+        -- Indeksy tabeli tymczasowej przyspieszają wyszukiwanie przestrzenne i odwołania do ID komórki.
         CREATE INDEX ON clipped_cells USING gist (geom);
         CREATE INDEX ON clipped_cells (h3_id);
         ANALYZE clipped_cells;
 
+        -- Odczyt warstw BDOT z metadanych PostGIS; typ obiektu rozpoznawany jest z sufiksu nazwy.
         FOR layer_record IN
             SELECT f_table_name AS table_name
             FROM public.geometry_columns
@@ -39,6 +42,7 @@ BEGIN
               AND f_table_name ~ '^ot_[a-z0-9]+_[alp]$'
             ORDER BY f_table_name
         LOOP
+            -- Wybór rodzaju agregacji: powierzchnia dla poligonów, długość dla linii, liczba dla punktów.
             IF right(layer_record.table_name, 2) = '_a' THEN
                 column_name := layer_record.table_name || '_area_m2';
                 -- W tych warstwach poligony moga nakladac sie na siebie.
@@ -73,6 +77,7 @@ BEGIN
                 column_name := layer_record.table_name || '_count';
             END IF;
 
+            -- Utworzenie kolumny docelowej przed zapisaniem zagregowanych wartości.
             EXECUTE format(
                 'ALTER TABLE grid.%I
                  ADD COLUMN IF NOT EXISTS %I double precision',

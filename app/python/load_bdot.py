@@ -16,6 +16,7 @@ CONNECTION = (
 )
 
 
+# Import warstw BDOT10k z katalogu danych do schematu bdot w bazie TEST.
 def main():
     if not os.environ.get("PGPASSWORD"):
         raise RuntimeError("Brak hasla w PGPASSWORD")
@@ -27,6 +28,7 @@ def main():
     tables = set()
     sources = []
 
+    # Weryfikacja nazw plików, utworzenie nazw tabel i wykrycie powtórzonych warstw.
     for source in shapefiles:
         match = re.search(r"__(OT_[A-Z0-9]+_[ALP])$", source.stem)
         if not match:
@@ -40,6 +42,7 @@ def main():
         tables.add(table)
         sources.append((source, table))
 
+    # Sprawdzenie połączenia z PostGIS i utworzenie schematu, jeśli jeszcze nie istnieje.
     db = ogr.Open(CONNECTION, 1)
     if db is None:
         raise RuntimeError("Nie mozna polaczyc sie z env-test")
@@ -47,6 +50,7 @@ def main():
     db.ExecuteSQL("CREATE SCHEMA IF NOT EXISTS bdot")
     db = None
 
+    # Import przez GDAL/ogr2ogr: EPSG:2180, geometria 2D, naprawa geometrii i indeks GiST. -overwrite zastępuje istniejącą tabelę.
     for index, (source, table) in enumerate(sources, start=1):
         print(
             f"[{index}/{len(sources)}] Import bdot.{table}",

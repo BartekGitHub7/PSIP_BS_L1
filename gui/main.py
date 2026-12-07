@@ -2,6 +2,7 @@
 Wizualizacja od -1 do 1; BDOT pozostaje w bazie jako zrodlo obliczen.
 Kafelki MVT z PostGIS bez serwera HTTP i pobierania pelnych warstw.
 """
+# Importy: matematyka, obsługa okna Tkinter, połączenie z bazą, dekodowanie MVT i renderowanie obrazów.
 import math
 from iop_display import (passability_color, legend_value, preview_value, load_preview, NO_DATA_COLOR, RAMP)
 import json
@@ -32,6 +33,7 @@ sys.path.insert(0, str(FilePath(__file__).resolve().parents[1]))
 from map_tools import MapTools
 from map_layers import HALF_WORLD, WORLD, TILE_SIZE, EXTENT, ORTO_SOURCE, ortho_tile, scale_bar, tile_bounds, vector_tile
 
+# Konfiguracja mapy: kolory, parametry kafelków w Web Mercator i limity pamięci podręcznej.
 COLORS = ["#70a9d1", "#e49b55", "#86b875", "#b28bc4", "#df7777"]
 BUFFER = 64
 CACHE_LIMIT = 192  # około 48 MiB obrazów RGBA
@@ -49,6 +51,7 @@ LIGHT_THEME = dict(bg="#f1f5f9", panel="#ffffff", surface="#e2e8f0",
                    muted="#475569", accent="#0369a1", map="#e5edf4")
 
 
+# Wygląd aplikacji: generowanie ikony i konfiguracja motywu interfejsu.
 def application_icon():
     """Ikona generowana z geometrii, bez zewnętrznych zasobów."""
     image = Image.new("RGBA",(256,256),(0,0,0,0))
@@ -135,6 +138,7 @@ def dark_titlebar(window):
         pass
 
 
+# Odczyt metadanych warstwy z PostGIS: geometria, układ współrzędnych, zasięg i dostępne atrybuty.
 def describe_layer(connection, row, settings):
     schema, table, geom, srid = row
     srid = int(srid)
@@ -175,6 +179,7 @@ def describe_layer(connection, row, settings):
                 bounds=None if bounds[0] is None else tuple(map(float, bounds)))
 
 
+# Budowanie zapytania SQL dla kafelka wektorowego MVT. Nazwy tabel i kolumn składane są przez psycopg.sql.
 def tile_query(layer):
     # Indeksowana kolumna po LEWEJ stronie && pozostaje bez transformacji.
     # Transformujemy bufor kafelka do SRID tabeli. Geometrię wybranych
@@ -215,6 +220,7 @@ def tile_intersects(bounds, z, x, y):
             and bottom <= ymax + margin and top >= ymin - margin)
 
 
+# Pobieranie kafelka zależnie od źródła: WMS, lokalna warstwa wektorowa lub PostGIS.
 def fetch_tile(layer, z, x, y):
     if layer.get("ortho"):
         return ortho_tile(z, x, y)
@@ -245,6 +251,7 @@ def fetch_tile(layer, z, x, y):
     return image,len(blob),len(features)
 
 
+# Przygotowanie geometrii do rysowania: poligony (także z otworami), linie i punkty.
 def polygon_patch(polygon):
     polygon = orient(polygon, sign=1.0)
     vertices = []
@@ -279,6 +286,7 @@ def collect_parts(geometry, polygons, lines, points):
             collect_parts(part, polygons, lines, points)
 
 
+# Renderowanie kafelka do obrazu; dobór koloru i oznaczanie braku danych lub niskiego pokrycia.
 def paint_tile(features, color, thematic=False, scale_mode="reference", low_threshold=0.1):
     polygons, lines, points = [], [], []
     polygon_colors, line_colors, point_colors = [], [], []
@@ -325,6 +333,7 @@ def paint_tile(features, color, thematic=False, scale_mode="reference", low_thre
         return image
 
 
+# Główna klasa aplikacji: stan mapy, kontrolki GUI, obsługa zdarzeń i zadania w tle.
 class GISApp(MapTools, tk.Tk):
     def __init__(self):
         super().__init__()
@@ -461,6 +470,7 @@ class GISApp(MapTools, tk.Tk):
         self.after(100,self.process_events)
         self.after(50,self.process_tiles)
 
+    # Legenda i źródło wyników: skale barw oraz przełączanie podglądu i odczytu z bazy.
     def draw_legend(self):
         mode=self.scale_mode.get()
         bar=self.legend_bar
@@ -523,6 +533,7 @@ class GISApp(MapTools, tk.Tk):
         self.cell_info.set('Wyniki zapisane w bazie; kliknij heksagon.')
         self.change_display()
 
+    # Asynchroniczne zadania i kolejka wyników. Aktualizacje kontrolek są obsługiwane w głównym wątku Tkinter.
     def run_background(self, work, finished, failed=None):
         if self.busy:
             messagebox.showinfo("Trwa operacja", "Poczekaj na jej zakończenie.")
@@ -559,6 +570,7 @@ class GISApp(MapTools, tk.Tk):
 
         self.after(100, self.process_events)
 
+    # Okno logowania do PostgreSQL: sprawdzenie połączenia i pobranie dostępnych siatek.
     def open_database(self):
         """Tylko polaczenie i wybor siatek H3; bez katalogu warstw BDOT."""
         if self.auth_button.instate(("!disabled",)):
@@ -650,6 +662,7 @@ class GISApp(MapTools, tk.Tk):
             row=len(defaults),column=0,columnspan=2,sticky="ew",pady=(15,0)
         )
 
+    # Zarządzanie warstwami: dodawanie, wybór rozdzielczości, lista warstw i dopasowanie widoku.
     def add_layer(self, layer):
         self.serial+=1
         local = "features" in layer
@@ -751,6 +764,7 @@ class GISApp(MapTools, tk.Tk):
         self.zoom_level = max(0,min(20,math.floor(math.log2(1/(fraction*TILE_SIZE*1.1)))))
         self.schedule_draw()
 
+    # Odczyt atrybutów warstwy w osobnym oknie z obsługą stronicowania danych.
     def show_attributes(self):
         layer = self.selected_layer()
         if layer and "features" in layer:
@@ -838,6 +852,7 @@ class GISApp(MapTools, tk.Tk):
         ttk.Button(nav,text="Odśwież tabelę",command=load).pack(side="right")
         load()
 
+    # Harmonogram odrysowania mapy: ustalenie widocznych kafelków i zlecenie brakujących do pobrania.
     def schedule_draw(self):
         if self.closing:
             return
@@ -909,6 +924,7 @@ class GISApp(MapTools, tk.Tk):
                         + (f" | Błędy: {self.tile_errors} — {self.last_error[:140]}" if self.tile_errors else "")
                         + (f" | Ortofotomapa niedostępna: {self.ortho_error}" if self.ortho and self.ortho_error else ""))
 
+    # Odbiór wyników renderowania oraz aktualizacja pamięci podręcznej i widoku.
     def tile_done(self,key,future):
         try:
             self.tile_events.put((key,future.result(),None))
@@ -964,6 +980,7 @@ class GISApp(MapTools, tk.Tk):
             if key not in self.visible_keys:
                 del self.cache[key]
 
+    # Przesuwanie mapy myszą; rozróżnienie przeciągnięcia i pojedynczego kliknięcia.
     def pan_start(self,event):
         self.drag=(event.x,event.y)
         self.pan_origin=(event.x,event.y)
@@ -996,6 +1013,7 @@ class GISApp(MapTools, tk.Tk):
         if clicked and not self.tool_click(event.x, event.y):
             self.inspect_cell(event.x,event.y)
 
+    # Identyfikacja komórki po kliknięciu i prezentacja odczytanych danych w panelu.
     def inspect_cell(self,x,y):
         """Odczyt konkretnego H3 z PostGIS, bez modyfikacji danych."""
         layer=next((l for l in self.layers if l.get("is_grid", True) and l["visible"].get()),None)
@@ -1068,6 +1086,7 @@ class GISApp(MapTools, tk.Tk):
 
         self.run_background(work,finished)
 
+    # Rysowanie obrysu wybranej komórki na tle kafelków.
     def draw_selected_hexagon(self):
         """Podswietl obrys wybranej komorki na aktualnym widoku mapy."""
         self.map.delete("selected_hex")
@@ -1097,6 +1116,7 @@ class GISApp(MapTools, tk.Tk):
                 )
         self.map.tag_raise("selected_hex")
 
+    # Zmiana poziomu powiększenia mapy oraz odświeżanie pamięci podręcznej.
     def wheel(self,event):
         if event.delta:
             self.change_zoom(1 if event.delta>0 else -1,event.x,event.y)
@@ -1123,6 +1143,7 @@ class GISApp(MapTools, tk.Tk):
         self.last_error = ""
         self.schedule_draw()
 
+    # Przełączanie motywu jasnego i ciemnego.
     def set_theme(self, light):
         self.light_theme = light
         THEME.update(LIGHT_THEME if light else DARK_THEME)
@@ -1136,6 +1157,7 @@ class GISApp(MapTools, tk.Tk):
         if sys.platform == "win32":
             window.after_idle(lambda: dark_titlebar(window) if window.winfo_exists() else None)
 
+    # Złożenie aktualnego widoku z kafelków i przekazanie obrazu oraz legendy do eksportu PDF.
     def export_view(self, filename):
         from map_export import export_pdf
         width, height = self.map.winfo_width(), self.map.winfo_height()
@@ -1185,6 +1207,7 @@ class GISApp(MapTools, tk.Tk):
         self.destroy()
 
 
+# Punkt wejścia programu: obsługa argumentów i uruchomienie głównego okna aplikacji.
 def main():
     parser = argparse.ArgumentParser(description="PSIP Map — przeglądarka PostGIS")
     parser.add_argument("--write-icon",metavar="PATH",help="Zapisz ikonę ICO bez otwierania GUI")

@@ -21,7 +21,9 @@ CRITERIA = (
 )
 
 
+# Narzędzia dodatkowe dziedziczone przez główną klasę GISApp.
 class MapTools:
+    # Inicjalizacja stanu narzędzi, przycisków i kontrolek panelu.
     def init_tools(self, toolbar, sidebar):
         self.active_user = tk.StringVar(value="Bez logowania")
         self.cursor_position = tk.StringVar(value="EPSG:3857 [m]")
@@ -72,6 +74,7 @@ class MapTools:
         frame.pack(fill="both", expand=True)
         return window, frame
 
+    # Wylogowanie: kontrola aktywnych zadań i usunięcie stanu połączenia z interfejsu.
     def logout_dialog(self):
         window, frame = self.modal("Wylogowanie")
         self.logout_pending = True
@@ -109,6 +112,7 @@ class MapTools:
         keys = {layer["key"] for layer in self.layers if "settings" in layer}
         return any(key[0] in keys for key in self.pending)
 
+    # Sterowanie kolejnością i widocznością warstw na mapie.
     def move_layer(self, step):
         layer = self.selected_layer()
         if layer is None:
@@ -131,6 +135,7 @@ class MapTools:
         self.refresh_layer_tree(layer["key"])
         self.schedule_draw()
 
+    # Import warstwy SHP i włączenie jej do lokalnego widoku mapy.
     def import_dialog(self):
         window, frame = self.modal("Wczytaj SHP")
         selection = tk.StringVar()
@@ -172,6 +177,7 @@ class MapTools:
         ttk.Button(frame, text="Wybierz folder…", command=lambda: browse(True)).pack(side="left", pady=(10, 0))
         ttk.Button(frame, text="Wczytaj", command=load).pack(side="right", pady=(10, 0))
 
+    # Wyszukiwanie obiektów według atrybutu: osobna obsługa warstw lokalnych i bazodanowych.
     def search_dialog(self, zoom=False):
         window, frame = self.modal("Zoom do obiektu" if zoom else "Szukaj")
         layers = {f"{layer['table']} ({layer['key']})": layer for layer in self.layers}
@@ -269,6 +275,7 @@ class MapTools:
         scrollbar.pack(side="right", fill="y")
         results.pack(side="left", fill="both", expand=True)
 
+    # Dopasowanie widoku do obiektu, przeliczenie pikseli i współrzędnych mapy.
     def focus_object(self, layer, geometry, label):
         if geometry.is_empty:
             return
@@ -295,6 +302,7 @@ class MapTools:
         x, y = self.screen_point(event.x, event.y)
         self.cursor_position.set(f"EPSG:3857 [m]\nX {x:,.1f}  Y {y:,.1f}")
 
+    # Tryb pomiaru odległości po wskazaniu dwóch punktów na mapie.
     def measure_dialog(self):
         window, frame = self.modal("Zmierz odległość")
         ttk.Label(frame, text="Kliknij dwa punkty na mapie. Esc anuluje pomiar.").pack()
@@ -316,6 +324,7 @@ class MapTools:
         self.map.configure(cursor="")
         self.draw_overlays()
 
+    # Tworzenie i zapis lokalnej warstwy punktowej do zestawu plików SHP.
     def points_dialog(self):
         window, frame = self.modal("Warstwa punktowa")
         name = ttk.Entry(frame)
@@ -358,6 +367,7 @@ class MapTools:
         ttk.Button(frame, text="Dodawaj do wybranej warstwy", command=lambda: start(False)).pack(fill="x")
         ttk.Button(frame, text="Zapisz wybraną warstwę SHP…", command=save).pack(fill="x")
 
+    # Obsługa kliknięcia zależna od wybranego narzędzia.
     def tool_click(self, x, y):
         point = self.screen_point(x, y)
         if self.map_mode == "measure":
@@ -379,6 +389,7 @@ class MapTools:
         self.object_selection = None
         return False
 
+    # Nakładki mapowe: zaznaczenia, pomiar, podziałka i informacja o podkładzie.
     def draw_overlays(self):
         self.map.delete("overlay")
         selected = self.object_selection
@@ -419,6 +430,7 @@ class MapTools:
             points = [v for x, y, *_ in coords for v in self.map_pixel(x, y)]
             self.map.create_line(*points, fill="#f59e0b", width=3, tags="overlay")
 
+    # Włączanie ortofotomapy WMS i konfiguracja wyglądu interfejsu.
     def ortho_dialog(self):
         window, frame = self.modal("Ortofotomapa")
         enabled = tk.BooleanVar(value=self.ortho)
@@ -445,6 +457,7 @@ class MapTools:
 
         ttk.Button(frame, text="Zastosuj", command=apply).pack(fill="x", pady=(8, 0))
 
+    # Okno konfiguracji wag analizy i odświeżanie lokalnego podglądu wyników.
     def analysis_dialog(self):
         window, frame = self.modal("Analiza i wagi")
         config = json.loads((IOP_ROOT / "iop_config.json").read_text(encoding="utf-8"))
@@ -498,6 +511,7 @@ class MapTools:
         ttk.Button(frame, text="Przywróć domyślne", command=reset).pack(side="left", pady=(12, 0))
         ttk.Button(frame, text="Przelicz podgląd", command=apply).pack(side="right", pady=(12, 0))
 
+    # Wybór pliku docelowego i uruchomienie eksportu bieżącej mapy do PDF.
     def pdf_dialog(self):
         window, frame = self.modal("Eksportuj PDF")
         path = tk.StringVar()

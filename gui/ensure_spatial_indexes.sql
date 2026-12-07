@@ -1,6 +1,7 @@
 -- Uruchom na bazie TEST. Dodaje brakujące GiST na bazowych tabelach.
 -- Nie zmienia danych, nazw tabel ani widoków. Może chwilowo blokować zapis.
 \set ON_ERROR_STOP on
+-- Wyszukanie tabel z kolumną geom i uzupełnienie brakujących indeksów przestrzennych.
 DO $$
 DECLARE r record;
 BEGIN
@@ -15,6 +16,7 @@ BEGIN
           AND a.attname='geom' AND NOT a.attisdropped
           AND t.typname='geometry'
     LOOP
+        -- Sprawdzenie, czy istnieje poprawny indeks GiST; tworzenie tylko brakujących indeksów.
         IF NOT EXISTS (
             SELECT 1 FROM pg_index i
             JOIN pg_class ix ON ix.oid=i.indexrelid
