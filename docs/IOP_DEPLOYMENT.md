@@ -1,5 +1,7 @@
 # Wdrożenie IOP v2 — 03.11.2026
 
+> Aktualny [audyt z 7.12.2026](STATUS.md) potwierdził 2689 zgodnych wyników w TEST i QA. Poniżej zapis historyczny. Procedura ponownego wdrożenia służy wyłącznie do odtwarzania lub świadomej migracji.
+
 ## Środowiska i dane
 
 PostGIS działa na komputerze użytkownika w Docker Desktop (`desktop-linux`).
@@ -25,7 +27,7 @@ Nie wykonywano operacji na bazie prod ani gałęzi main.
 
 ## QA i odtwarzanie
 
-QA początkowo nie ma 68 kolumn agregatów ani przejezdnosc. Pełny backup przed
+Przed wdrożeniem QA nie miało 68 kolumn agregatów ani przejezdnosc. Pełny backup przed
 migracją: `backups/env-qa_before_iop_20261103.dump`, 357 980 bajtów,
 SHA256 `B5413DD0BE809E09E0AF43DD9CFFEF292BFD8A2AAB87F4C1D9D1467443698AC4`.
 Kopię odtworzono w osobnej bazie QA `iop_rehearsal_20261103`.
@@ -33,7 +35,7 @@ Próba migracji 68 agregatów zakończona poprawnie: geometrie i ID wszystkich
 2689 komórek są identyczne między test i QA. Migracja zachowuje istniejące pola
 oraz geometrie; blokuje nadpisanie różnych istniejących agregatów.
 
-Po scaleniu kodu na env-qa wykonuje się kolejno (z katalogu repo, Python z zależnościami GUI):
+Przy odtwarzaniu wdrożenia na przygotowanej gałęzi env-qa wykonuje się kolejno (z katalogu repo, Python z zależnościami GUI):
 
 ```powershell
 python tools/promote_iop_inputs.py                   # próba zakończona rollbackiem
@@ -49,7 +51,7 @@ przez Git. Odtworzenie wyników wymaga danych PostGIS albo lokalnych danych audy
 repo samo nie zawiera pełnego zbioru GIS. Historyczna `INSTRUKCJA.txt` dotyczy starego
 GUI i skali 0–1, dlatego nie została dołączona do wdrożenia.
 
-QA otrzymuje agregaty potrzebne do obliczeń, bez surowego schematu BDOT.
+QA otrzymało agregaty potrzebne do obliczeń, bez surowego schematu BDOT.
 Opcjonalne tło dróg i cieków wymaga osobnego importu BDOT do QA.
 Stary podgląd dry-run ma odcisk sprzed zapisu i zostanie poprawnie odrzucony przez GUI;
 nowy podgląd tworzy `app/iop.py --dry-run --output NOWY_KATALOG`.

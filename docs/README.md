@@ -1,46 +1,25 @@
 # PSIP — dokumentacja projektu
 
-Stan opisany: **27 października 2026 r.** Repozytorium: [BartekGitHub7/PSIP_BS_L1](https://github.com/BartekGitHub7/PSIP_BS_L1).
-Obszar: **powiat radomszczański, TERYT 1012**.
-
-Projekt obejmuje przygotowanie danych przestrzennych w PostGIS, siatki H3 z agregacjami BDOT10k oraz aplikację desktopową Tkinter wyświetlającą dane z bazy przez kafelki wektorowe MVT. Kolejnym etapem ma być klasyfikacja przejezdności terenu metodą analizy wielokryterialnej.
-
-**Działa przygotowanie i prezentacja danych. Nie ma jeszcze modelu wyznaczającego przejezdność.** Puste pole nie oznacza terenu nieprzejezdnego.
-
-## Od czego zacząć
+Projekt dla powiatu radomszczańskiego (TERYT 1012) przygotowuje siatki H3 R6–R8, agreguje BDOT10k w PostGIS i pokazuje wskaźnik przejezdności IOP v2 w aplikacji Tkinter. Model wykorzystuje cztery kryteria i zwraca wynik ciągły od −1 do +1. Obliczenia przestrzenne używają EPSG:2180, a mapa EPSG:3857.
 
 | Dokument | Zawartość |
 |---|---|
-| [STATUS.md](STATUS.md) | Co wykonano, co potwierdzono, a co pozostaje do zrobienia. |
-| [ARCHITEKTURA.md](ARCHITEKTURA.md) | Przepływ danych i odpowiedzialność poszczególnych plików. |
-| [BAZA_DANYCH.md](BAZA_DANYCH.md) | Schematy, układy współrzędnych, H3, agregacje, indeksy i przejezdność. |
-| [WINDOWS_EXE.md](WINDOWS_EXE.md) | Gotowa aplikacja Windows, dwuklik i samodzielny build. |
-| [GUI.md](GUI.md) | Uruchomienie, obsługa, trzy pola siatki i sposób działania MVT. |
-| [UTRZYMANIE.md](UTRZYMANIE.md) | Kontrola działania, zapis w Git, kopia bazy i rozwiązywanie problemów. |
-| [ZRODLA_I_WERYFIKACJA.md](ZRODLA_I_WERYFIKACJA.md) | Podstawa opisu, wersje źródeł i zakres wykonanych sprawdzeń. |
+| [OBRONA.md](OBRONA.md) | Uruchomienie na Windowsie i kolejność pokazu. |
+| [STATUS.md](STATUS.md) | Stan gałęzi, danych, testów i ograniczeń z audytu 7.12.2026. |
+| [GUI.md](GUI.md) i [GUI_TOOLS.md](GUI_TOOLS.md) | Obsługa mapy oraz dodatkowe narzędzia z env-test. |
+| [WINDOWS_EXE.md](WINDOWS_EXE.md) | Budowa i uruchamianie paczki Windows. |
+| [ARCHITEKTURA.md](ARCHITEKTURA.md) i [BAZA_DANYCH.md](BAZA_DANYCH.md) | Przepływ danych, pliki, geometrie i schematy. |
+| [IOP.md](IOP.md) i [IOP_DEPLOYMENT.md](IOP_DEPLOYMENT.md) | Wzór, założenia, audyt modelu i historia wdrożenia. |
+| [UTRZYMANIE.md](UTRZYMANIE.md) | Kontrola bazy, Git, kopie i rozwiązywanie problemów. |
+| [RUNNER.md](RUNNER.md) | Konfiguracja, weryfikacja i odtworzenie lokalnego runnera GitHub Actions. |
+| [OVERLAPPING_AREAS.md](OVERLAPPING_AREAS.md) | Powierzchnie nakładających się obiektów ADJA i ADMS. |
+| [ZRODLA_I_WERYFIKACJA.md](ZRODLA_I_WERYFIKACJA.md) | Zapis historycznej weryfikacji z października 2026. |
 
-## Najważniejsze fakty
+| Gałąź | Port lokalny | Projekt Compose | Dane na komputerze audytowanym 7.12 |
+|---|---:|---|---|
+| `env-test` | 5444 | `remote-db-env-test` | H3, BDOT10k, agregaty i zapisany IOP. Baza zapasowa do pokazu. |
+| `env-qa` | 5445 | `remote-db-env-qa` | H3, agregaty i zapisany IOP. Bez surowych tabel BDOT. |
+| `main` | 5446 | `remote-db-main` | H3, BDOT10k, agregaty i zapisany IOP. Baza do pokazu. |
+| Osobna baza z local Compose | 5447 | Domyślny projekt lokalny | Zależy od importu do jej wolumenu. |
 
-- Źródło granicy: PRG; dane tematyczne: BDOT10k tego samego powiatu.
-- Obliczenia powierzchni i długości: **EPSG:2180**.
-- Wyświetlanie mapy GUI i kafelki: **EPSG:3857**.
-- Siatki: H3 **r6, r7, r8**; r8 jest najdrobniejsza z tych trzech.
-- Każda siatka ma **68 kolumn agregacji BDOT** w zweryfikowanym zbiorze.
-- GUI pobiera dla siatki tylko **ID, geometrię i przejezdność**. Pozostałe atrybuty pozostają w bazie.
-- Ostateczna przejezdność ma mieć **dwie klasy: 0 — nieprzejezdne, 1 — przejezdne**.
-- **NULL — brak obliczeń lub danych**. Nie jest trzecią klasą analityczną.
-- Kryteria, wagi, reguły wykluczające i metoda klasyfikacji **nie zostały zatwierdzone**.
-
-## Środowiska
-
-| Zastosowanie | Branch / środowisko | Port na Windowsie | Projekt Compose |
-|---|---|---:|---|
-| Praca na danych i GUI | env-test | 5444 | remote-db-env-test |
-| Środowisko QA | env-qa | 5445 | remote-db-env-qa |
-| Środowisko main | main | 5446 | remote-db-main |
-| Osobna lokalna baza z local Compose | — | 5447 | domyślny projekt lokalny |
-
-GUI rozwijamy lokalnie na **feature/gui-tkinter**. Branch funkcjonalny nie jest dodatkowym środowiskiem bazy. GUI łączy się z env-test na 5444.
-
-Słowo „remote” w nazwach nie oznacza obecnie serwera w chmurze: runner i Docker działają na komputerze użytkownika. Każde środowisko ma odrębny wolumen i odrębne dane.
-
+Runner i bazy `remote-db-*` działają w Docker Desktop na komputerze użytkownika. Każde środowisko ma własny wolumen. Przeniesienie kodu w Git i uruchomienie kontenera nie przenoszą danych.

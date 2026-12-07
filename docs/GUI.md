@@ -1,95 +1,36 @@
-# GUI Tkinter — instrukcja użytkownika
+# GUI Tkinter
 
-## Przeznaczenie
+## Uruchomienie
 
-Natywna aplikacja do przeglądania warstw PostGIS, siatek H3 i przyszłych wyników przejezdności. Interfejs korzysta z Tkinter i lokalnego renderowania kafelków MVT. Nie wymaga QGIS do samego wyświetlania, choć QGIS pozostaje narzędziem niezależnej kontroli danych.
-
-## Wygląd i uruchomienie dwuklikiem
-
-Stały ciemny motyw: tło granatowe, jasny tekst, niebieski przycisk dodawania, jednolity panel warstw i ciemne tabele. Ikona aplikacji jest generowana lokalnie. Na obsługiwanym Windowsie także pasek tytułu korzysta z ciemnego wyglądu; natywne komunikaty systemowe mogą podlegać motywowi Windows.
-
-Gotowa paczka Windows nie wymaga instalowania Pythona na komputerze odbiorcy. Po rozpakowaniu uruchom PSIP_Mapa.exe. **Pozostaw cały folder aplikacji, łącznie z _internal.** Baza PostGIS i dostęp do niej są nadal wymagane.
-
-[Jak pobrać i zbudować EXE](WINDOWS_EXE.md)
-
-## Wymagania przy uruchamianiu ze źródeł
-
-Windows, Python z Tkinter, Docker Desktop z uruchomioną bazą env-test i aktualny kod z brancha feature/gui-tkinter. Pakiety instalowane są w lokalnym .venv-gui; to inne środowisko niż Python w kontenerze do importu danych.
-
-W katalogu projektu:
+Na Windowsie użyj Pythona 3.12 z Tkinter. Z katalogu repozytorium wykonaj pierwsze dwa polecenia przy tworzeniu środowiska lub aktualizacji zależności.
 
 ```powershell
-.\.venv-gui\Scripts\python.exe -m pip install -r .\gui\requirements.txt
-.\.venv-gui\Scripts\python.exe .\gui\main.py
+py -3.12 -m venv .venv-gui
+.\.venv-gui\Scripts\python.exe -m pip install -r gui/requirements.txt
+.\.venv-gui\Scripts\python.exe gui/main.py
 ```
 
-Jeśli środowisko jeszcze nie istnieje, najpierw:
+Jeśli środowisko jest już przygotowane, wystarczy ostatnie polecenie. W main i env-test wymagane są psycopg, mapbox-vector-tile, Shapely, Matplotlib, Pillow, pyproj i pyshp. Wersje są podane jako zakresy. Można też uruchomić [paczkę EXE](WINDOWS_EXE.md). `Uruchom_PSIP.cmd` wybiera istniejące EXE przed kodem źródłowym.
 
-```powershell
-py -3 -m venv .venv-gui
-```
+## Mapa z PostGIS
 
-Aktualna paczka wymaga co najmniej Pythona 3.10; sprawdzaj też wymagania instalowanych wersji bibliotek. Zależności mają zakresy wersji, nie są pełnym lockfile.
+1. Kliknij **Zaloguj do PostGIS**. Użyj `localhost`, bazy i użytkownika `psip` oraz portu `5446` z hasłem main. Dla bazy zapasowej TEST użyj portu `5444` z hasłem TEST.
+2. **Połącz** ładuje bazowe siatki R6, R7 i R8 oraz automatycznie pokazuje R8. Kliknij inną rozdzielczość na liście, by ją przełączyć.
+3. Przesuwaj mapę lewym przyciskiem, powiększaj kółkiem lub przyciskami +/−. Użyj **Dopasuj widok**, aby wrócić do widocznych warstw.
+4. Kliknij heksagon, by odczytać ID, wartość, pokrycie powiatu i źródło IOP. **Tabela wybranej warstwy** otwiera odczyt atrybutów. Dla H3 widok obejmuje ID, WKT i IOP, po maks. 100 wierszy na stronę. WKT pokazuje układ tabeli źródłowej i jest skrócony do 200 znaków.
+5. **Pokaż/ukryj** i strzałki sterują zakresem oraz kolejnością warstw. Kliknij **Odśwież mapę**, by ponownie pobrać kafelki.
 
-## Dodanie danych
+W starszym GUI z gałęzi `env-qa` przycisk nazywa się **Połącz z H3**. Po połączeniu program również ładuje trzy bazowe siatki i wybiera R8.
 
-1. Kliknij ＋ Dodaj dane.
-2. Wpisz host localhost, port 5444, bazę psip, użytkownika psip oraz własne hasło środowiska TEST.
-3. Kliknij Połącz. Katalog obejmuje schematy grid, bdot, public.
-4. Zaznacz np. grid.h3_r8_3857; Ctrl umożliwia wybór kilku warstw.
-5. Kliknij Dodaj zaznaczone. Program dopasuje mapę do widocznych danych.
+Geometria trafia z PostGIS jako kafelki wektorowe MVT, które aplikacja dekoduje i rysuje w pamięci. Mapa pracuje w EPSG:3857. Połączenia GUI służą do odczytu.
 
-Można wybrać również wariant _2180 lub bazową tabelę H3. Mapa jest zawsze w EPSG:3857. Znane aliasy H3 odczytują dane tabeli bazowej, a nie dodatkowej kopii.
+## Wynik IOP na mapie
 
-## Pola pobierane do mapy
+- **Referencyjna** pokazuje pełną skalę −1…+1. Czerwony odpowiada −1, biały zeru, zielony +1.
+- **Kontrastowa** nasyca kolory przy −0,5 i +0,5, zachowując wartości IOP w bazie i odczycie heksagonu.
+- **Szary** oznacza brak wyniku. Kreskowanie oznacza małe pokrycie powiatu (domyślnie poniżej 10%).
+- **Tło lokalne: drogi / cieki BDOT** korzysta z surowych warstw w bazach main i TEST. QA ma agregaty bez surowych warstw tła.
+- **Wczytaj wyniki dry-run…** wymaga raportu i CSV wygenerowanych dla aktualnych danych tej bazy. Starszy raport może zostać odrzucony przez kontrolę odcisków tabel.
+- **Analiza i wagi** w main i env-test wylicza podgląd w pamięci z odczytanych agregatów. **Pokaż wyniki z PostGIS** przywraca widok zapisanych wartości.
 
-| Rodzaj warstwy | Pola |
-|---|---|
-| Siatka H3 | id, geom, przejezdnosc |
-| BDOT / warstwa pomocnicza | id, geom |
-
-W MVT id jest właściwością tekstową, co pozwala zachować identyfikator H3. NULL przejezdności może być pominięty w właściwościach konkretnego obiektu MVT; dekoder traktuje brak pola jako brak wyniku.
-
-Przy dodaniu warstwy odczytywane są metadane i zasięg. Geometrie do mapy są pobierane wyłącznie w potrzebnych kafelkach. Nie pobieramy 68 kolumn agregacji.
-
-## Lista warstw
-
-| Czynność | Obsługa |
-|---|---|
-| Zaznaczenie | Kliknij nazwę warstwy. |
-| Widoczność | Kliknij ☑/☐ lub przycisk Pokaż/ukryj. |
-| Usunięcie z mapy | Usuń warstwę lub Delete na liście. Dane w bazie pozostają. |
-| Zmiana kolejności | ↑ i ↓; pozycja wyżej na liście jest na wierzchu. |
-| Dopasowanie do jednej warstwy | Przybliż; włącza też widoczność tej warstwy. |
-| Dopasowanie do widocznych | Dopasuj widok. |
-| Menu kontekstowe | Prawy przycisk na nazwie warstwy. |
-| Tabela | Zaznacz warstwę i kliknij Otwórz tabelę danych. |
-
-Ta sama nazwana warstwa z tego samego połączenia nie jest dodawana dwukrotnie. Alias _2180 i alias _3857 mają różne nazwy i mogą zostać dodane osobno, choć przedstawiają tę samą siatkę.
-
-## Mapa
-
-Lewy przycisk przesuwa mapę, kółko i +/− zmieniają zoom. Przy przesuwaniu gotowe kafelki są przemieszczane, a po zakończeniu ruchu doczytywane są brakujące. Status pokazuje zoom, liczbę kafelków i transfer od uruchomienia aplikacji.
-
-Odśwież mapę usuwa pamięciowy cache, aby mapa pobrała zmienione dane. Należy poczekać na zakończenie bieżących żądań. Zamknięcie aplikacji również usuwa cache.
-
-## Przejezdność i legenda
-
-Bieżąca wersja: 0 czerwony, 0,5 żółty, 1 zielony; pomiędzy kolorami interpolacja. NULL i nieprawidłowe dane są szare. Jest to kolorowanie wartości komórek (mapa tematyczna), nie estymacja gęstości punktów.
-
-**Szara mapa jest oczekiwana przed obliczeniem modelu.** Nie świadczy sama w sobie o błędzie bazy. Brak kolumny jest dodatkowo sygnalizowany w opisie warstwy. Dostarczona migracja dodaje kolumnę, ale nie oblicza wartości.
-
-Prowadzący wymaga dwóch klas wyniku. Obecna ciągła legenda musi zostać później dopasowana. Do czasu uzgodnienia kryteriów nie oznaczamy przypadkowych komórek jako przejezdnych.
-
-## Tabela danych
-
-Siatka pokazuje dokładnie id, geom, przejezdnosc. BDOT pokazuje id i geom. Pobierane jest do 101 rekordów, z czego 100 wyświetlamy, a dodatkowy pozwala stwierdzić istnienie następnej strony. Poprzednie/Następne przełącza strony; Odśwież tabelę ponawia odczyt.
-
-Geom jest prezentowany jako WKT w SRID tabeli źródłowej i skracany na ekranie do 200 znaków. Jest to ograniczenie prezentacji; geometria w bazie nie jest skracana. Dla aliasu 3857 tabela GUI może więc pokazywać WKT źródła 2180; etykieta EPSG w oknie wskazuje ten układ.
-
-Tabela jest tylko do odczytu. Nie wdrożono edycji, zapisu projektu, identyfikacji klikniętego obiektu, wyszukiwania tras ani eksportu mapy.
-
-## Ograniczenia wydajności
-
-MVT ogranicza transfer, upraszcza i przycina geometrię do skali kafelka. Bardzo małe obiekty mogą zniknąć w oddaleniu. Źródłowa geometria pozostaje w bazie. Włączenie wszystkich 68 warstw nadal może być kosztowne, szczególnie na widoku całego powiatu. Cache nie jest utrwalany na dysku; po ponownym otwarciu pierwsze kafelki są pobierane od nowa.
-
+[Narzędzia mapy](GUI_TOOLS.md) obejmują również lokalny SHP, wyszukiwanie, pomiar, punkty, ortofotomapę, motyw i eksport PDF. [Kolejność pokazu](OBRONA.md).

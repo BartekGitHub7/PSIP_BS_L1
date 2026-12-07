@@ -1,4 +1,4 @@
-# Budowanie natywnej aplikacji Windows. Bez hasła do bazy i bez zmian danych.
+﻿# Budowanie natywnej aplikacji Windows. Bez hasła do bazy i bez zmian danych.
 [CmdletBinding()]
 param([switch]$OneFile, [string]$PythonExecutable = "")
 $ErrorActionPreference = 'Stop'
@@ -36,6 +36,8 @@ $arguments = @(
     '--collect-all', 'psycopg_binary', '--collect-all', 'shapely',
     '--collect-submodules', 'mapbox_vector_tile',
     '--copy-metadata', 'mapbox-vector-tile',
+    '--paths', $projectRoot,
+    '--add-data', ((Join-Path $projectRoot 'app/iop_config.json') + ';app'),
     '--hidden-import', 'matplotlib.backends.backend_agg', $entryPoint
 )
 & $python @arguments
