@@ -24,11 +24,9 @@ Wyniki dla `ot_adja_a` byly czesto 4 razy wieksze od powierzchni komorki. Skrypt
 
 ## Procedura uruchomienia (Windows PowerShell, katalog projektu)
 
-Najpierw upewnij sie, ze kontener PostGIS dla `env-test` jest uruchomiony. Nie uruchamiaj naprawy w `env-qa` ani `main`.
+Naprawa jest procedurą utrzymaniową dla TEST po wykonaniu kopii. Zacznij od samej weryfikacji, korzystając z drugiego polecenia w bloku. Pierwsze zapisuje skorygowane powierzchnie. [Audyt z 7.12.2026](STATUS.md) potwierdził brak naruszeń dla obu warstw w TEST i QA.
 
 ```powershell
-git fetch origin
-git switch fix/overlapping-bdot-area
 Get-Content -Raw .\app\repair_overlap_areas.sql | docker exec -i remote-db-env-test-postgis-1 psql -U psip -d psip -v ON_ERROR_STOP=1
 Get-Content -Raw .\app\verify_overlap_areas.sql | docker exec -i remote-db-env-test-postgis-1 psql -U psip -d psip -v ON_ERROR_STOP=1
 ```
@@ -66,4 +64,4 @@ FROM nakladajace;
 - Zmiana oznacza, ze pola `ot_adja_a_area_m2` i `ot_adms_a_area_m2` opisuja **unikalnie zajeta powierzchnie na danym poziomie warstwy**, a nie sume powierzchni jej obiektow (np. poziomow administracyjnych). Do zliczania obiektow i sumowania powierzchni konkretnych rekordow potrzebne sa osobne miary.
 - Nie nalezy sumowac wszystkich pol powierzchni BDOT i porownywac ich z powierzchnia H3: rozne klasy obiektow moga nakladac sie miedzy warstwami (np. budynek i teren zabudowany). Jednowarstwowa unia nie rozstrzyga takich nakladek.
 - Brak przekroczen po naprawie **nie dowodzi** pelnej poprawnosci geometrii, duplikatow w danych ani kompletnego pokrycia wszystkich kategorii.
-- Skrypty zostaly przejrzane statycznie; wymagaja uruchomienia i zatwierdzenia wynikow w lokalnej bazie `env-test`, do ktorej nie ma dostepu z GitHub.
+- Audyt uruchomił raport odczytowy na istniejących danych. Naprawę i rollback uruchamia się wyłącznie w ramach utrzymania.

@@ -9,7 +9,8 @@ flowchart TD
     A["PRG i BDOT10k — pliki źródłowe"] --> B["GDAL i generator H3"]
     B --> C["PostGIS — granica, BDOT i siatki"]
     C --> D["SQL — agregacje do komórek"]
-    D --> E["PostGIS — kafelki MVT"]
+    D --> I["Python — IOP v2"]
+    I --> E["PostGIS — kafelki MVT"]
     E --> F["Tkinter — mapa i tabela"]
 ```
 
@@ -46,7 +47,7 @@ Workflow start nie importuje BDOT, nie przelicza agregacji i nie zapisuje przeje
 
 Sekrety Environment: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_PORT. Environment dobierany jest według nazwy brancha. Dane bazy nie są częścią historii Git.
 
-## Pliki nowego GUI
+## Model i GUI
 
 | Plik | Rola |
 |---|---|
@@ -54,10 +55,13 @@ Sekrety Environment: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_POR
 | `gui/requirements-build.txt` | Osobne zależności budowania. |
 | `Uruchom_PSIP.cmd` / `Zbuduj_EXE.cmd` | Start i budowanie aplikacji dwuklikiem. |
 | `.github/workflows/build_gui_windows.yml` | Build na windows-latest i publikacja paczki jako artifact. |
+| `app/iop.py` i `app/iop_config.json` | Cztery kryteria IOP, konfiguracja oraz obliczenia dry-run i opcjonalny zapis na TEST lub QA. |
+| `gui/iop_display.py` | Skale barw, legenda i walidacja wczytywanego podglądu. |
+| `gui/map_tools.py`, `map_layers.py`, `map_export.py` | Narzędzia env-test, w tym wagi w sesji, warstwy lokalne, WMS i PDF. |
 | `gui/main.py` | Interfejs, katalog warstw, zapytania kafelkowe, dekodowanie MVT, rysowanie i tabela danych. |
-| `gui/requirements.txt` | Zależności natywnego GUI: psycopg, mapbox-vector-tile, shapely, matplotlib, Pillow. |
+| `gui/requirements.txt` | Zależności natywnego GUI: psycopg, mapbox-vector-tile, Shapely, Matplotlib, Pillow oraz pyproj i pyshp na env-test. |
 | `gui/ensure_spatial_indexes.sql` | Dodaje brakujące GiST na geom i wykonuje ANALYZE. |
-| `gui/add_passability.sql` | Dodaje przejezdnosc do bazowych siatek, ogranicza wartości do 0–1, pozostawia NULL. |
+| `gui/add_passability.sql` | Dodaje przejezdnosc do bazowych siatek, ogranicza skończone wartości do −1…+1 i dopuszcza NULL. |
 | `.venv-gui/` | Lokalne środowisko Windows; nie commitujemy go. |
 | `docs/` | Dokumentacja bieżącego stanu i obsługi. |
 | `tools/backup_test.ps1` | Zapis kopii bazy env-test poza Gitem. |
@@ -83,7 +87,7 @@ Z bazy przychodzą wektorowe dane MVT. Lokalny etap wyświetlania rasteruje je d
 | tile_query / fetch_tile | SQL i pobranie jednego kafelka. |
 | passability_color | Kolor wartości, szary dla NULL lub nieprawidłowej wartości. |
 | paint_tile / collect_parts / polygon_patch | Rysowanie typów geometrii, obrysów i otworów poligonów. |
-| add_layer / remove_selected / move_selected | Zarządzanie listą i kolejnością warstw. |
+| add_layer / choose_resolution | Rejestracja i przełączanie siatek. |
 | show_attributes | Stronicowana tabela: 100 wierszy, WKT skrócony w widoku. |
 | draw_tiles / process_tiles | Wybór kafelków, cache, kolejka wyników. |
 | pan_* / change_zoom / fit_* | Nawigacja mapą. |

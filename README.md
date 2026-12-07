@@ -1,10 +1,10 @@
 # PSIP\_BS\_L1
 
-## Aktualna dokumentacja i aplikacja GUI
+## Uruchomienie i dokumentacja
 
-[Dokumentacja projektu — zacznij tutaj](docs/README.md) | [Stan prac](docs/STATUS.md) | [Obsługa GUI](docs/GUI.md)
+Na obronę 8.12.2026 użyj `env-test` i przygotowanej bazy TEST na `localhost:5444`. Zobacz [pokaz krok po kroku](docs/OBRONA.md), [instrukcję GUI](docs/GUI.md) i [stan sprawdzony w audycie](docs/STATUS.md). [Spis dokumentacji](docs/README.md).
 
-Na gałęzi `env-test` dostępne są GUI oraz audytowana wersja algorytmu IOP w Pythonie: cztery kryteria, wynik ciągły od −1 do +1, analiza 29 wariantów, dwie skale barw i lokalny podgląd dry-run w GUI. [Uruchomienie, progi, testy i odtworzenie danych](docs/IOP.md). Starsze opisy stanu w dokumentacji z 27.10.2026 są historyczne.
+Model IOP v2 wykorzystuje cztery kryteria BDOT10k i zwraca wskaźnik ciągły od −1 do +1. Na `env-test` są też lokalne narzędzia GIS, podgląd zmienionych wag i eksport PDF. GitHub przechowuje kod, a dane PostGIS są w odrębnych wolumenach.
 
 laboratorium 1
 - Stanisław - turecki
@@ -41,7 +41,7 @@ Sekrety środowisk: POSTGRES_USER, POSTGRES_PASSWORD,
 POSTGRES_DB i POSTGRES_PORT.
 
 Runner GitHub Actions działa lokalnie w Dockerze.
-Wymaga uruchomionego Docker Desktop oraz montowania
+[Konfiguracja i naprawa runnera](docs/RUNNER.md). Runner wymaga uruchomionego Docker Desktop oraz montowania
 /var/run/docker.sock:/var/run/docker.sock.
 
 ### Uruchamianie bazy
@@ -68,6 +68,8 @@ workflow Start Remote Database dla właściwego brancha.
 Odtworzona baza wymaga ponownego importu danych.
 
 ### Dane i siatki H3
+
+Poniżej opisano przygotowanie pustego środowiska. Do pokazu na gotowej bazie użyj [instrukcji obrony](docs/OBRONA.md). Import z `load.py` i `load_bdot.py` zastępuje tabele.
 
 Granica PRG znajduje się w data/powiat.shp wraz z plikami
 towarzyszącymi.
@@ -131,7 +133,7 @@ Obliczenia ograniczono do granicy powiatu.
 Obiekt punktowy na granicy komórek przypisywany jest tylko raz.
 Agregacja działa w jednej transakcji; anulowanie wycofuje jej postęp.
 
-### Sprawdzenie wyników
+### Historyczne wyniki kontrolne agregacji
 
 Każda z trzech siatek ma 68 kolumn agregacji.
 Suma powierzchni budynków w każdej rozdzielczości:

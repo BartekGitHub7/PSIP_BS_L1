@@ -25,7 +25,7 @@ Widoki nie posiadają własnych indeksów ani osobnej kopii geometrii. Ich odczy
 
 Generator zapisuje pełne komórki przecinające powiat. Dlatego zasięg siatki może wystawać poza granicę PRG. Podczas agregacji komórki są tymczasowo przecinane z granicą powiatu; analizowane są części wewnątrz powiatu.
 
-To ważne przy przyszłym modelu: komórka brzegowa nie może być automatycznie uznana za nieprzejezdną dlatego, że część poza powiatem nie była analizowana. Należy ustalić sposób traktowania jej powierzchni odniesienia.
+Model IOP v2 używa powierzchni ADJA w obrębie powiatu do normalizacji. GUI kreskuje heksagony o pokryciu poniżej progu, domyślnie 10%.
 
 Każda rozdzielczość jest generowana i agregowana oddzielnie. Nie zakładamy, że wynik r7 powstaje przez proste zsumowanie r8.
 
@@ -39,7 +39,7 @@ Skrypt przegląda warstwy bdot o nazwach ot_*_a/l/p i tworzy kolumny double prec
 | Linie _l | ot_skdr_l_length_m | Suma długości części obiektów w komórce i powiecie [m]. |
 | Punkty _p | ot_adms_p_count | Liczba obiektów przypisanych do komórki. |
 
-Dla punktu przecinającego kilka komórek wybierany jest najmniejszy h3_id, aby nie liczyć go wielokrotnie. Powierzchnia jest sumą powierzchni obiektów; jeśli źródłowe poligony się nakładają, nie oznacza automatycznie powierzchni ich unii.
+Dla punktu przecinającego kilka komórek wybierany jest najmniejszy h3_id, aby nie liczyć go wielokrotnie. Dla ADJA i ADMS liczona jest powierzchnia unii przeciętych poligonów. Pozostałe warstwy poligonowe zachowują sumę powierzchni obiektów. Zobacz [opis naprawy](OVERLAPPING_AREAS.md).
 
 Agregacje nie rozróżniają wszystkich kategorii wewnątrz warstwy. Np. samo pole długości warstwy drogowej nie koduje osobno każdej nawierzchni i kategorii drogi. Analiza wielokryterialna może wymagać dodatkowych agregacji według atrybutów BDOT.
 
@@ -53,14 +53,12 @@ Aktualna migracja gui/add_passability.sql dodaje do trzech bazowych tabel:
 |---|---|
 | Nazwa | przejezdnosc |
 | Typ | double precision |
-| Dopuszczalne wartości | NULL albo liczba od 0 do 1 |
+| Dopuszczalne wartości | NULL albo skończona liczba od −1 do +1 |
 | Początkowa wartość | NULL — brak obliczenia |
-| Automatyczne obliczenie | Brak |
-| GUI | Ciągła skala czerwony–żółty–zielony; NULL szary |
+| Obliczenie | Oddzielny skrypt `app/iop.py`. GUI env-test może policzyć podgląd w pamięci. |
+| GUI | Czerwony–biały–zielony, szary dla NULL |
 
-**Docelowe wymaganie:** dwie klasy 0/1. Obecny CHECK nie ogranicza pola wyłącznie do tych dwóch wartości. Nie twierdzimy, że wersja binarna jest już wdrożona. Ewentualny ciągły wskaźnik pośredni powinien zostać rozdzielony od klasy końcowej po ustaleniu metody.
-
-GUI przesyła NULL również wtedy, gdy pole jeszcze nie istnieje, i pokazuje informację o potrzebie migracji. Żadna wartość nie jest losowana ani wyliczana z niezatwierdzonych wag.
+Wynik jest ciągły. Gdy pole jeszcze nie istnieje, GUI odczytuje geometrię i pokazuje brak wartości. Zobacz [stan zapisanych wyników](STATUS.md).
 
 Dodanie kolumny do tabeli nie rozszerza automatycznie wcześniej utworzonego widoku SELECT *. GUI omija ten problem przez odczyt tabel bazowych dla znanych aliasów H3. Aby pole było dostępne bezpośrednio w widokach w QGIS, należy po migracji świadomie odtworzyć widoki istniejącym skryptem, uwzględniając ich zależności. Nie jest to konieczne do działania obecnego GUI.
 
