@@ -11,6 +11,7 @@ OUTPUT = Path("/output")
 RESOLUTIONS = (6, 7, 8)
 
 
+# Odczyt granicy powiatu z SHP i weryfikacja geometrii oraz układu współrzędnych.
 def read_shapes():
     if not SOURCE.exists():
         raise FileNotFoundError(f"Brak pliku: {SOURCE}")
@@ -28,6 +29,7 @@ def read_shapes():
     source_crs = source_crs.Clone()
     source_crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
 
+    # Przygotowanie transformacji do WGS84 (EPSG:4326), wymaganego przez H3.
     target_crs = osr.SpatialReference()
     target_crs.ImportFromEPSG(4326)
     target_crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
@@ -56,6 +58,7 @@ def read_shapes():
     return shapes
 
 
+# Generowanie siatek dla kolejnych rozdzielczości H3 i przygotowanie katalogu wynikowego.
 def main():
     shapes = read_shapes()
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -63,6 +66,7 @@ def main():
     for resolution in RESOLUTIONS:
         cells = set()
 
+        # Wybór komórek H3 przecinających obszar źródłowy, bez duplikatów identyfikatorów.
         for shape in shapes:
             cells.update(
                 h3.h3shape_to_cells_experimental(
@@ -72,6 +76,7 @@ def main():
                 )
             )
 
+        # Utworzenie obiektów GeoJSON na podstawie identyfikatorów i granic komórek.
         features = []
 
         for cell in sorted(cells):
@@ -95,6 +100,7 @@ def main():
                 },
             })
 
+        # Zapis kolekcji obiektów do osobnego pliku GeoJSON dla każdej rozdzielczości.
         destination = OUTPUT / f"h3_r{resolution}.geojson"
         destination.write_text(
             json.dumps({

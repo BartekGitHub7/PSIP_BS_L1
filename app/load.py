@@ -8,11 +8,13 @@ from osgeo import ogr
 ogr.UseExceptions()
 
 
+# Import granicy powiatu i siatek H3 do wskazanej bazy PostGIS.
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", required=True, type=int)
     args = parser.parse_args()
 
+    # Parametry połączenia z bazy zmiennych środowiskowych; hasło nie jest wpisywane w kodzie.
     host = os.environ.get("PGHOST", "host.docker.internal")
     user = os.environ.get("PGUSER", "psip")
     database = os.environ.get("PGDATABASE", "psip")
@@ -25,6 +27,7 @@ def main():
         f"dbname={database} user={user}"
     )
 
+    # Powiązanie plików wejściowych z docelowymi tabelami oraz kontrola ich dostępności.
     sources = [
         (Path("/data/powiat.shp"), "public.powiat"),
         (Path("/output/h3_r6.geojson"), "grid.h3_r6"),
@@ -43,6 +46,7 @@ def main():
     db.ExecuteSQL("CREATE SCHEMA IF NOT EXISTS grid")
     db = None
 
+    # Import przez GDAL/ogr2ogr: transformacja do EPSG:2180, geometria wieloczęściowa i indeks GiST. Uwaga: -overwrite zastępuje tabelę.
     for source, table in sources:
         subprocess.run(
             [

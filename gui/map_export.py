@@ -11,6 +11,7 @@ from matplotlib.patches import Rectangle
 from iop_display import NO_DATA_COLOR, legend_value, passability_color
 
 
+# Eksport aktualnego obrazu mapy, legendy, podziałki i informacji o źródle do PDF.
 def export_pdf(filename, image, layers, scale, mode, source, render_lock):
     width, height = image.size
     map_height = 10 * height / width
@@ -30,6 +31,7 @@ def export_pdf(filename, image, layers, scale, mode, source, render_lock):
             axes.plot([16, 16, 16+length, 16+length], [y-5, y, y, y-5], color="black", lw=1.4)
             axes.text(16, y-8, label, fontsize=8, bbox=dict(facecolor="white", edgecolor="none", pad=1))
         figure.text(0.02, 0.18/page_height, "EPSG:3857" + ("   |   " + source if source else ""), fontsize=9)
+        # Legenda warstw: skala tematyczna dla siatek i pojedyncze symbole dla pozostałych warstw.
         for index, layer in enumerate(reversed(layers)):
             x = 0.02 + index % 3 * 0.32
             y = (footer - 0.19 - index//3 * 0.76) / page_height
@@ -51,6 +53,7 @@ def export_pdf(filename, image, layers, scale, mode, source, render_lock):
             else:
                 figure.add_artist(Rectangle((x, y), 0.024, 0.10/page_height,
                                             transform=figure.transFigure, color=layer["color"], linewidth=0))
+        # Zapis przez plik tymczasowy; zastąpienie pliku docelowego dopiero po wygenerowaniu PDF.
         with NamedTemporaryFile(dir=filename.parent, suffix=".pdf", delete=False) as temporary:
             path = Path(temporary.name)
         try:
