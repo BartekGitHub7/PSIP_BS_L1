@@ -1,6 +1,6 @@
-# Narzędzia mapy PSIP na env-test
+# Narzędzia mapy PSIP na main i env-test
 
-Jeśli paczka Windows jest zbudowana z aktualnego env-test, możesz użyć `Uruchom_PSIP.cmd`.
+Jeśli paczka Windows jest zbudowana z aktualnego main lub env-test, możesz użyć `Uruchom_PSIP.cmd`.
 Kod źródłowy możesz uruchomić z katalogu repozytorium w PowerShell.
 
 ```powershell
@@ -8,8 +8,8 @@ Kod źródłowy możesz uruchomić z katalogu repozytorium w PowerShell.
 .\.venv-gui\Scripts\python.exe gui/main.py
 ```
 
-Wybierz **Zaloguj do PostGIS**. Dla lokalnego env-test wpisz hasło do bazy
-`psip` na `localhost:5444`. Wczytanie SHP i narzędzia lokalne działają również
+Wybierz **Zaloguj do PostGIS**. Dla pokazu z main użyj bazy
+`psip` na `localhost:5446` i hasła main. TEST działa na porcie 5444. Wczytanie SHP i narzędzia lokalne działają również
 bez połączenia z bazą.
 
 - Kliknięcie R6, R7 lub R8 w panelu przełącza siatkę. **Pokaż/ukryj** i strzałki

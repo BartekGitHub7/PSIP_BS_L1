@@ -17,9 +17,9 @@ Projekt dla powiatu radomszczańskiego (TERYT 1012) przygotowuje siatki H3 R6–
 
 | Gałąź | Port lokalny | Projekt Compose | Dane na komputerze audytowanym 7.12 |
 |---|---:|---|---|
-| `env-test` | 5444 | `remote-db-env-test` | H3, BDOT10k, agregaty i zapisany IOP. Wersja do pokazu. |
+| `env-test` | 5444 | `remote-db-env-test` | H3, BDOT10k, agregaty i zapisany IOP. Baza zapasowa do pokazu. |
 | `env-qa` | 5445 | `remote-db-env-qa` | H3, agregaty i zapisany IOP. Bez surowych tabel BDOT. |
-| `main` | 5446 | `remote-db-main` | H3 i widoki CRS. Bez agregatów i kolumny IOP. |
+| `main` | 5446 | `remote-db-main` | H3, BDOT10k, agregaty i zapisany IOP. Baza do pokazu. |
 | Osobna baza z local Compose | 5447 | Domyślny projekt lokalny | Zależy od importu do jej wolumenu. |
 
 Runner i bazy `remote-db-*` działają w Docker Desktop na komputerze użytkownika. Każde środowisko ma własny wolumen. Przeniesienie kodu w Git i uruchomienie kontenera nie przenoszą danych.

@@ -2,9 +2,9 @@
 
 ## Uruchomienie i dokumentacja
 
-Na obronę 8.12.2026 użyj `env-test` i przygotowanej bazy TEST na `localhost:5444`. Zobacz [pokaz krok po kroku](docs/OBRONA.md), [instrukcję GUI](docs/GUI.md) i [stan sprawdzony w audycie](docs/STATUS.md). [Spis dokumentacji](docs/README.md).
+Na obronę 8.12.2026 użyj gałęzi `main` i przygotowanej bazy `psip` na `localhost:5446`. Zobacz [pokaz krok po kroku](docs/OBRONA.md), [instrukcję GUI](docs/GUI.md) i [stan sprawdzony w audycie](docs/STATUS.md). [Spis dokumentacji](docs/README.md).
 
-Model IOP v2 wykorzystuje cztery kryteria BDOT10k i zwraca wskaźnik ciągły od −1 do +1. Na `env-test` są też lokalne narzędzia GIS, podgląd zmienionych wag i eksport PDF. GitHub przechowuje kod, a dane PostGIS są w odrębnych wolumenach.
+Model IOP v2 wykorzystuje cztery kryteria BDOT10k i zwraca wskaźnik ciągły od −1 do +1. Na `main` i `env-test` są lokalne narzędzia GIS, podgląd zmienionych wag i eksport PDF. GitHub przechowuje kod, a dane PostGIS są w odrębnych wolumenach.
 
 laboratorium 1
 - Stanisław - turecki
@@ -108,7 +108,7 @@ kolumny agregacji. Import należy wykonać przed agregacją.
 
 ### BDOT i agregacja
 
-BDOT importowany jest wyłącznie do env-test, do schematu bdot:
+Źródłowy import SHP jest skonfigurowany dla env-test, do schematu bdot:
 
 ```powershell
 $dbSecret = Read-Host "Haslo env-test" -AsSecureString

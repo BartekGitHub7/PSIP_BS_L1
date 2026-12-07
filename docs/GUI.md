@@ -10,17 +10,17 @@ py -3.12 -m venv .venv-gui
 .\.venv-gui\Scripts\python.exe gui/main.py
 ```
 
-Jeśli środowisko jest już przygotowane, wystarczy ostatnie polecenie. W env-test wymagane są psycopg, mapbox-vector-tile, Shapely, Matplotlib, Pillow, pyproj i pyshp. Wersje są podane jako zakresy. Można też uruchomić [paczkę EXE](WINDOWS_EXE.md). `Uruchom_PSIP.cmd` wybiera istniejące EXE przed kodem źródłowym.
+Jeśli środowisko jest już przygotowane, wystarczy ostatnie polecenie. W main i env-test wymagane są psycopg, mapbox-vector-tile, Shapely, Matplotlib, Pillow, pyproj i pyshp. Wersje są podane jako zakresy. Można też uruchomić [paczkę EXE](WINDOWS_EXE.md). `Uruchom_PSIP.cmd` wybiera istniejące EXE przed kodem źródłowym.
 
 ## Mapa z PostGIS
 
-1. Na env-test kliknij **Zaloguj do PostGIS**. Użyj `localhost`, portu `5444`, bazy i użytkownika `psip` oraz hasła TEST.
+1. Kliknij **Zaloguj do PostGIS**. Użyj `localhost`, bazy i użytkownika `psip` oraz portu `5446` z hasłem main. Dla bazy zapasowej TEST użyj portu `5444` z hasłem TEST.
 2. **Połącz** ładuje bazowe siatki R6, R7 i R8 oraz automatycznie pokazuje R8. Kliknij inną rozdzielczość na liście, by ją przełączyć.
 3. Przesuwaj mapę lewym przyciskiem, powiększaj kółkiem lub przyciskami +/−. Użyj **Dopasuj widok**, aby wrócić do widocznych warstw.
 4. Kliknij heksagon, by odczytać ID, wartość, pokrycie powiatu i źródło IOP. **Tabela wybranej warstwy** otwiera odczyt atrybutów. Dla H3 widok obejmuje ID, WKT i IOP, po maks. 100 wierszy na stronę. WKT pokazuje układ tabeli źródłowej i jest skrócony do 200 znaków.
 5. **Pokaż/ukryj** i strzałki sterują zakresem oraz kolejnością warstw. Kliknij **Odśwież mapę**, by ponownie pobrać kafelki.
 
-Na commitach main i env-qa z [audytu](STATUS.md) przycisk nazywa się **Połącz z H3**. Obie wersje po połączeniu ładują trzy bazowe siatki i wybierają R8. Funkcja odczytu metadanych mapuje znane aliasy na tabele bazowe.
+W starszym GUI z gałęzi `env-qa` przycisk nazywa się **Połącz z H3**. Po połączeniu program również ładuje trzy bazowe siatki i wybiera R8.
 
 Geometria trafia z PostGIS jako kafelki wektorowe MVT, które aplikacja dekoduje i rysuje w pamięci. Mapa pracuje w EPSG:3857. Połączenia GUI służą do odczytu.
 
@@ -29,8 +29,8 @@ Geometria trafia z PostGIS jako kafelki wektorowe MVT, które aplikacja dekoduje
 - **Referencyjna** pokazuje pełną skalę −1…+1. Czerwony odpowiada −1, biały zeru, zielony +1.
 - **Kontrastowa** nasyca kolory przy −0,5 i +0,5, zachowując wartości IOP w bazie i odczycie heksagonu.
 - **Szary** oznacza brak wyniku. Kreskowanie oznacza małe pokrycie powiatu (domyślnie poniżej 10%).
-- **Tło lokalne: drogi / cieki BDOT** korzysta z danych TEST. QA ma agregaty bez surowych warstw tła.
+- **Tło lokalne: drogi / cieki BDOT** korzysta z surowych warstw w bazach main i TEST. QA ma agregaty bez surowych warstw tła.
 - **Wczytaj wyniki dry-run…** wymaga raportu i CSV wygenerowanych dla aktualnych danych tej bazy. Starszy raport może zostać odrzucony przez kontrolę odcisków tabel.
-- **Analiza i wagi** w env-test wylicza podgląd w pamięci z odczytanych agregatów. **Pokaż wyniki z PostGIS** przywraca widok zapisanych wartości.
+- **Analiza i wagi** w main i env-test wylicza podgląd w pamięci z odczytanych agregatów. **Pokaż wyniki z PostGIS** przywraca widok zapisanych wartości.
 
-[Narzędzia env-test](GUI_TOOLS.md) obejmują również lokalny SHP, wyszukiwanie, pomiar, punkty, ortofotomapę, motyw i eksport PDF. [Kolejność pokazu](OBRONA.md).
+[Narzędzia mapy](GUI_TOOLS.md) obejmują również lokalny SHP, wyszukiwanie, pomiar, punkty, ortofotomapę, motyw i eksport PDF. [Kolejność pokazu](OBRONA.md).

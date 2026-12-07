@@ -1,4 +1,4 @@
-# Budowanie natywnej aplikacji Windows. Bez hasła do bazy i bez zmian danych.
+﻿# Budowanie natywnej aplikacji Windows. Bez hasła do bazy i bez zmian danych.
 [CmdletBinding()]
 param([switch]$OneFile, [string]$PythonExecutable = "")
 $ErrorActionPreference = 'Stop'

@@ -1,6 +1,8 @@
-# Stan projektu — audyt 7.12.2026
+# Stan projektu — przygotowanie do obrony i audyt 7.12.2026
 
-Na pokaz 8.12.2026 użyj kodu z `env-test` i bazy TEST na porcie 5444. [Instrukcja pokazu](OBRONA.md).
+Na pokaz 8.12.2026 użyj kodu z `main` i bazy main na porcie 5446. Lokalna baza main ma już 68 tabel BDOT, po 68 kolumn agregacji na siatkę i 2689 zapisanych wyników IOP. Przeniesiono sprawdzone dane z TEST w transakcji po wykonaniu kopii main i porównaniu identyfikatorów oraz geometrii. [Instrukcja pokazu](OBRONA.md).
+
+Poniżej historyczny stan odczytany w audycie przed wdrożeniem pokazu na main.
 
 ## GitHub i kopie lokalne
 
