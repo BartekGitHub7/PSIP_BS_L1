@@ -128,9 +128,6 @@ class MapTools:
         layer = self.selected_layer()
         if layer is None:
             return
-        if layer["is_grid"] and not layer["visible"].get():
-            self.choose_resolution(layer["table"])
-            return
         layer["visible"].set(not layer["visible"].get())
         self.refresh_layer_tree(layer["key"])
         self.schedule_draw()

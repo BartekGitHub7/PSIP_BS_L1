@@ -403,7 +403,7 @@ class GISApp(MapTools, tk.Tk):
         sidebar.bind('<Configure>',lambda e:self.sidebar_canvas.configure(scrollregion=self.sidebar_canvas.bbox('all')))
         self.sidebar_canvas.bind('<Configure>',lambda e:self.sidebar_canvas.itemconfigure(side_window,width=e.width))
         ttk.Label(sidebar,text="WARSTWY MAPY",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(sidebar,text="R6, R7 i R8 przełączają siatkę. Warstwy wyżej na liście są rysowane na wierzchu.",
+        ttk.Label(sidebar,text="R6, R7 i R8 mogą być widoczne razem. Kropka włącza/wyłącza warstwę. Wyższe warstwy zasłaniają niższe.",
                    wraplength=290,style="Muted.TLabel").pack(anchor="w",pady=(8,10))
         self.layer_tree = ttk.Treeview(sidebar,columns=("show","name"),show="tree headings",
                                       selectmode="browse",height=8)
@@ -674,13 +674,11 @@ class GISApp(MapTools, tk.Tk):
         self.refresh_layer_tree()
 
     def choose_resolution(self, name):
-        """Jedna aktywna siatka, bez nakladania geometrii roznych H3."""
+        """Włącz wybraną siatkę bez zmiany widoczności pozostałych warstw."""
         active=next((l for l in self.layers if l["table"]==name),None)
         if active is None:
             return
-        for layer in self.layers:
-            if layer["is_grid"]:
-                layer["visible"].set(layer is active)
+        active["visible"].set(True)
         self.cache.clear()
         self.error_keys.clear()
         self.selected_hexagon = None
@@ -737,6 +735,10 @@ class GISApp(MapTools, tk.Tk):
     def layer_clicked(self,event=None):
         layer=self.selected_layer()
         if event and event.num == 1 and not self.layer_tree.identify_row(event.y):
+            return
+        # Kliknięcie symbolu widoczności przełącza tylko wybraną warstwę.
+        if event and event.num == 1 and self.layer_tree.identify_column(event.x) == '#1':
+            self.toggle_layer()
             return
         if layer and layer["is_grid"] and not layer["visible"].get():
             self.choose_resolution(layer["table"])
@@ -882,7 +884,7 @@ class GISApp(MapTools, tk.Tk):
         if not self.ortho and not any(layer["visible"].get() for layer in self.layers):
             cx,cy = self.map.winfo_width()/2,self.map.winfo_height()/2
             title = "Połącz z siatkami H3" if not self.layers else "Wybierz rozdzielczość H3"
-            subtitle = "Zaloguj się do PostGIS lub wczytaj własne warstwy SHP." if not self.layers else "Wybierz jedną z siatek w panelu po lewej."
+            subtitle = "Zaloguj się do PostGIS lub wczytaj własne warstwy SHP." if not self.layers else "Włącz warstwy w panelu po lewej."
             self.map.create_text(cx,cy-16,text=title,fill=THEME["text"],font=("Segoe UI",20,"bold"),tags="empty")
             self.map.create_text(cx,cy+24,text=subtitle,fill=THEME["muted"],font=("Segoe UI",10),width=max(200,self.map.winfo_width()-80),tags="empty")
         self.photos.clear()
@@ -1016,7 +1018,8 @@ class GISApp(MapTools, tk.Tk):
     # Identyfikacja komórki po kliknięciu i prezentacja odczytanych danych w panelu.
     def inspect_cell(self,x,y):
         """Odczyt konkretnego H3 z PostGIS, bez modyfikacji danych."""
-        layer=next((l for l in self.layers if l.get("is_grid", True) and l["visible"].get()),None)
+        # Kafelki są rysowane od dołu do góry; identyfikujemy najwyższą widoczną siatkę.
+        layer=next((l for l in reversed(self.layers) if l.get("is_grid", True) and l["visible"].get()),None)
         if not layer:
             return
         if self.busy:

@@ -77,7 +77,8 @@ def main():
         app.context_map.set(True);app.change_display()
         assert all(l['context'] for l in app.layers)
         app.choose_resolution('h3_r7')
-        assert sum(l['visible'].get() for l in app.layers)==1
+        app.choose_resolution('h3_r6'); app.choose_resolution('h3_r8')
+        assert sum(l['visible'].get() for l in app.layers)==3
         callback=Mock();app.events.put((callback,'event-test',None,None));app.process_events();callback.assert_called_once_with('event-test')
         # Old tile result must not enter a new-style cache.
         key=(app.layers[0]['key'],10,1,1,app.style_revision-1)
@@ -86,7 +87,7 @@ def main():
         app.use_database_scores();assert all(l.get('preview') is None for l in app.layers)
         assert 'PostGIS' in app.source_info.get()
         app.update_idletasks()
-        checks.append('Tk controls: load validated CSV, source switch, legend, context, one resolution, async callback, stale tile rejection OK')
+        checks.append('Tk controls: load validated CSV, source switch, legend, context, simultaneous resolutions, async callback, stale tile rejection OK')
     finally:app.close_app()
     result=dict(checks=checks,postgis_writes=False,preview=str(args.preview))
     (args.preview/'gui_verification.json').write_text(json.dumps(result,indent=2),encoding='utf-8')

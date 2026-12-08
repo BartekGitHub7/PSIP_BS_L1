@@ -96,7 +96,9 @@ def verify(gui, report_path):
             for r in (6, 7, 8):
                 app.choose_resolution(f'h3_r{r}')
                 layer = next(l for l in app.layers if l['table'] == f'h3_r{r}')
-                assert sum(l['visible'].get() for l in app.layers if l['is_grid']) == 1
+                # Osobny odczyt konkretnej siatki; wspólną widoczność sprawdzamy poniżej.
+                for other in app.layers:
+                    other['visible'].set(other is layer)
                 with psycopg.connect(**settings) as conn:
                     q = sql.SQL('SELECT h3_id,ST_X(p),ST_Y(p) FROM (SELECT h3_id,ST_Transform(ST_PointOnSurface(geom),3857) p FROM {} ORDER BY h3_id LIMIT 1) q').format(sql.Identifier('grid', layer['table']))
                     h3id, x, y = conn.execute(q).fetchone()
@@ -109,7 +111,25 @@ def verify(gui, report_path):
                 image, _, count = gui.fetch_tile(layer, z, tx, ty)
                 assert count > 0 and image.getbbox()
                 image.save(files / f'R{r}.png')
-                report['checks'].append(f'R{r}: MVT, identyfikacja komórki, obrys i wyłączność widocznej siatki')
+                report['checks'].append(f'R{r}: MVT, identyfikacja komórki i obrys')
+            # Trzy siatki naraz, niezależne przełączanie i identyfikacja zgodna z hierarchią.
+            for r in (6,7,8):
+                app.choose_resolution(f'h3_r{r}')
+            assert all(l['visible'].get() for l in app.layers)
+            with psycopg.connect(**settings) as conn:
+                x,y=conn.execute('SELECT ST_X(p),ST_Y(p) FROM (SELECT ST_Transform(ST_PointOnSurface(geom),3857) p FROM public.powiat LIMIT 1) q').fetchone()
+            app.center=((x+HALF_WORLD)/WORLD,(HALF_WORLD-y)/WORLD)
+            app.inspect_cell(app.map.winfo_width()/2,app.map.winfo_height()/2)
+            assert 'Siatka: H3_R8' in app.cell_info.get()
+            app.move_layer(-1)
+            app.inspect_cell(app.map.winfo_width()/2,app.map.winfo_height()/2)
+            assert 'Siatka: H3_R7' in app.cell_info.get()
+            app.toggle_layer()
+            assert not app.selected_layer()['visible'].get()
+            assert sum(l['visible'].get() for l in app.layers)==2
+            app.toggle_layer(); app.move_layer(1)
+            assert all(l['visible'].get() for l in app.layers)
+            report['checks'].append('R6/R7/R8 jednocześnie, niezależna widoczność, kolejność i identyfikacja najwyższej siatki')
             # Rzeczywista tabela atrybutów i interakcja ze zmianą zasięgu mapy.
             app.show_attributes()
             table_window = modal(app)

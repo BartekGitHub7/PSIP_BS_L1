@@ -12,7 +12,7 @@ Wybierz **Zaloguj do PostGIS**. Dla pokazu z main użyj bazy
 `psip` na `localhost:5446` i hasła main. TEST działa na porcie 5444. Wczytanie SHP i narzędzia lokalne działają również
 bez połączenia z bazą.
 
-- Kliknięcie R6, R7 lub R8 w panelu przełącza siatkę. **Pokaż/ukryj** i strzałki
+- Kliknięcie nazwy R6, R7 lub R8 w panelu włącza ją niezależnie od innych siatek. Wszystkie trzy mogą być widoczne naraz. Kropka, **Pokaż/ukryj** i strzałki
   sterują widocznością i kolejnością. Górna warstwa zasłania dolną.
 - **Analiza i wagi** zmienia udział czterech kryteriów IOP. Aplikacja normalizuje
   suwaki do sumy 4. K1 używa pokrycia terenu PT, K2 wód, mokradeł, szuwarów i

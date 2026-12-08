@@ -15,9 +15,9 @@ Jeśli środowisko jest już przygotowane, wystarczy ostatnie polecenie. W main 
 ## Mapa z PostGIS
 
 1. Kliknij **Zaloguj do PostGIS**. Użyj `localhost`, bazy i użytkownika `psip` oraz portu `5446` z hasłem main. Dla bazy zapasowej TEST użyj portu `5444` z hasłem TEST.
-2. **Połącz** ładuje bazowe siatki R6, R7 i R8 oraz automatycznie pokazuje R8. Kliknij inną rozdzielczość na liście, by ją przełączyć.
+2. **Połącz** ładuje bazowe siatki R6, R7 i R8 oraz początkowo pokazuje R8. Kliknięcie nazwy innej siatki włącza ją bez ukrywania pozostałych. Kropka lub **Pokaż/ukryj** przełącza widoczność jednej warstwy. Wszystkie trzy siatki mogą być widoczne jednocześnie.
 3. Przesuwaj mapę lewym przyciskiem, powiększaj kółkiem lub przyciskami +/−. Użyj **Dopasuj widok**, aby wrócić do widocznych warstw.
-4. Kliknij heksagon, by odczytać ID, wartość, pokrycie powiatu i źródło IOP. **Tabela wybranej warstwy** otwiera odczyt atrybutów. Dla H3 widok obejmuje ID, WKT i IOP, po maks. 100 wierszy na stronę. WKT pokazuje układ tabeli źródłowej i jest skrócony do 200 znaków.
+4. Kliknij heksagon najwyższej widocznej siatki, by odczytać ID, wartość, pokrycie powiatu i źródło IOP. Strzałki zmieniają kolejność nakładania. **Tabela wybranej warstwy** otwiera odczyt atrybutów. Dla H3 widok obejmuje ID, WKT i IOP, po maks. 100 wierszy na stronę. WKT pokazuje układ tabeli źródłowej i jest skrócony do 200 znaków.
 5. **Pokaż/ukryj** i strzałki sterują zakresem oraz kolejnością warstw. Kliknij **Odśwież mapę**, by ponownie pobrać kafelki.
 
 Trzy gałęzie zawierają ten sam zestaw narzędzi GUI; środowiska baz danych pozostają rozdzielone.
