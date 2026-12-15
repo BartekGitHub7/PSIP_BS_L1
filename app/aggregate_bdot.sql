@@ -7,11 +7,13 @@ DECLARE
     measure_sql text;
     layer_count integer := 0;
 BEGIN
+    -- FOREACH przechodzi po wartościach tablicy, tutaj po trzech nazwach tabel H3.
     FOREACH grid_name IN ARRAY ARRAY['h3_r6', 'h3_r7', 'h3_r8']
     LOOP
         -- Przycinamy obszar obliczen do granicy powiatu.
         DROP TABLE IF EXISTS pg_temp.clipped_cells;
 
+        -- EXECUTE format() buduje i wykonuje dynamiczne SQL; %I cytuje identyfikator (nazwę tabeli/kolumny), %L literał, %s wstawia tekst.
         EXECUTE format(
             'CREATE TEMP TABLE clipped_cells AS
              SELECT g.h3_id,
@@ -28,9 +30,11 @@ BEGIN
             grid_name
         );
 
+        -- ST_Intersection zwraca część wspólną, ST_CollectionExtract(...,3) zachowuje poligony (2 oznacza linie). ST_MakeValid naprawia geometrię, ST_Collect grupuje, ST_UnaryUnion scala nakładające się części.
         -- Indeksy tabeli tymczasowej przyspieszają wyszukiwanie przestrzenne i odwołania do ID komórki.
         CREATE INDEX ON clipped_cells USING gist (geom);
         CREATE INDEX ON clipped_cells (h3_id);
+        -- ANALYZE aktualizuje statystyki planera zapytań po zbudowaniu indeksów.
         ANALYZE clipped_cells;
 
         -- Odczyt warstw BDOT z metadanych PostGIS; typ obiektu rozpoznawany jest z sufiksu nazwy.
@@ -43,10 +47,12 @@ BEGIN
             ORDER BY f_table_name
         LOOP
             -- Wybór rodzaju agregacji: powierzchnia dla poligonów, długość dla linii, liczba dla punktów.
+            -- right(nazwa, 2) zwraca dwa ostatnie znaki, czyli sufiks typu geometrii.
             IF right(layer_record.table_name, 2) = '_a' THEN
                 column_name := layer_record.table_name || '_area_m2';
                 -- W tych warstwach poligony moga nakladac sie na siebie.
                 -- Ich zwykla suma przekracza powierzchnie pojedynczej komorki.
+                -- ST_Area oblicza pole geometrii; SUM dodaje pola, natomiast unia usuwa podwójne pokrycie.
                 IF layer_record.table_name IN ('ot_adja_a', 'ot_adms_a') THEN
                     measure_sql :=
                         'ST_Area(ST_UnaryUnion(ST_Collect(
@@ -64,6 +70,7 @@ BEGIN
                 column_name := layer_record.table_name || '_length_m';
                 -- Intersect moze zwrocic EMPTY takze dla calej linii
                 -- wewnatrz komorki. Wtedy bierzemy dlugosc oryginalu.
+                -- ST_Covers sprawdza, czy cała geometria leży w komórce (wraz z granicą); ST_Length mierzy długość.
                 measure_sql :=
                     'SUM(CASE
                         WHEN ST_Covers(c.geom, b.geom)
@@ -90,6 +97,7 @@ BEGIN
             IF right(layer_record.table_name, 2) = '_p' THEN
                 -- Obiekt na granicy komorek liczymy tylko raz:
                 -- przypisujemy go do najmniejszego h3_id.
+                -- DISTINCT ON pozostawia jeden wiersz dla każdego ogc_fid według ORDER BY; COUNT(*) liczy przypisane rekordy, COALESCE zastępuje NULL zerem.
                 EXECUTE format(
                     'WITH assigned AS (
                          SELECT DISTINCT ON (b.ogc_fid)
@@ -114,6 +122,7 @@ BEGIN
                     column_name
                 );
             ELSE
+                -- ST_Intersects zwraca prawdę, gdy geometrie mają wspólny punkt; COALESCE(...,0) daje zero, gdy agregat nie ma wyniku.
                 EXECUTE format(
                     'UPDATE grid.%I g
                      SET %I = COALESCE((

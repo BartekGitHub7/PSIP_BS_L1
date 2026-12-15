@@ -5,12 +5,14 @@
 
 -- CTE przygotowują granicę i wybrane obiekty liniowe; MATERIALIZED wymusza materializację wyniku.
 WITH p AS MATERIALIZED (
+    -- ST_MakeValid naprawia geometrię, ST_Collect grupuje, ST_UnaryUnion scala nakładające się części.
     SELECT ST_UnaryUnion(
         ST_Collect(ST_MakeValid(geom))
     ) AS geom
     FROM public.powiat
 ),
 b AS MATERIALIZED (
+    -- UNION ALL łączy wyniki wielu zapytań bez usuwania duplikatów.
     SELECT 'ot_swrm_l'::text AS warstwa, ogc_fid, geom
     FROM bdot.ot_swrm_l WHERE ogc_fid IN (5043, 3180, 2512)
     UNION ALL
@@ -48,7 +50,9 @@ calc AS (
         ST_Intersects(b.geom, ST_Boundary(p.geom)) AS dotyka_granicy
     FROM b CROSS JOIN p
 )
+-- ST_Distance mierzy minimalną odległość, ST_Boundary zwraca granicę, ST_Buffer tworzy strefę wokół obiektu, ST_Intersects sprawdza kontakt.
 -- Zestawienie parametrów diagnostycznych dla każdego wybranego obiektu.
+-- ST_GeometryType/IsValid/SRID odczytują typ, poprawność i układ; ST_Length mierzy długość geometrii.
 SELECT warstwa, ogc_fid, typ_geometrii, poprawna_geometria, srid,
        round(dlugosc_oryg_m::numeric,3) AS dlugosc_oryg_m,
        round(dlugosc_w_powiecie_m::numeric,3) AS dlugosc_w_powiecie_m,

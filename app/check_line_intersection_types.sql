@@ -2,6 +2,7 @@
 -- Nie zmienia danych, wykonuje tylko SELECT.
 -- CTE p przygotowuje granicę powiatu; CTE b wybiera rekordy wskazane przez wcześniejszy audyt.
 WITH p AS (
+    -- ST_MakeValid naprawia geometrię, ST_Collect tworzy kolekcję, ST_UnaryUnion scala jej elementy.
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) AS geom
     FROM public.powiat
 ),
@@ -21,7 +22,9 @@ b AS (
     SELECT 'ot_skdr_l', ogc_fid, geom
     FROM bdot.ot_skdr_l WHERE ogc_fid = 485
 )
+-- ST_Within bada położenie wewnątrz, ST_Covers sprawdza pokrycie z uwzględnieniem granicy, ST_Intersection wyznacza część wspólną.
 -- Wynik pokazuje typy geometrii i parametry potrzebne do wyjaśnienia rozbieżności.
+-- ST_GeometryType zwraca typ, ST_Dimension wymiar topologiczny, ST_IsEmpty informuje o pustej geometrii; ST_Length liczy długość, ST_CollectionExtract(...,2) zachowuje linie.
 SELECT b.warstwa, b.ogc_fid,
        round(ST_Length(b.geom)::numeric,3) AS dlugosc_oryg_m,
        ST_GeometryType(ST_Intersection(b.geom,p.geom)) AS typ_przeciecia,

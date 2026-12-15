@@ -25,6 +25,7 @@ CRITERIA = (
 class MapTools:
     # Inicjalizacja stanu narzędzi, przycisków i kontrolek panelu.
     def init_tools(self, toolbar, sidebar):
+        # Zmienne Tkinter przechowują wartości kontrolek; get()/set() odczytują i ustawiają ich stan.
         self.active_user = tk.StringVar(value="Bez logowania")
         self.cursor_position = tk.StringVar(value="EPSG:3857 [m]")
         self.ortho = False
@@ -36,7 +37,9 @@ class MapTools:
         self.light_theme = False
         self.weights = None
         tools = ttk.Frame(toolbar)
+        # pack()/grid() rozmieszczają kontrolki w kontenerze według wybranych zasad.
         tools.pack(fill="x")
+        # lambda tworzy krótką funkcję anonimową, np. jako klucz sortowania lub callback przycisku.
         actions = (
             ("Analiza i wagi", self.analysis_dialog),
             ("Szukaj", self.search_dialog),
@@ -48,6 +51,7 @@ class MapTools:
             ("Eksportuj PDF", self.pdf_dialog),
             ("Ortofotomapa", self.ortho_dialog),
         )
+        # enumerate() zwraca pary (indeks, element); start ustala pierwszy indeks.
         for index, (label, command) in enumerate(actions):
             ttk.Button(tools, text=label, command=command).grid(
                 row=index // 5, column=index % 5, sticky="ew", padx=2, pady=2)
@@ -57,6 +61,7 @@ class MapTools:
         controls = ttk.Frame(sidebar)
         controls.pack(fill="x", pady=(0, 6))
         ttk.Button(controls, text="Pokaż/ukryj", command=self.toggle_layer).pack(side="left")
+        # lambda tworzy krótką funkcję anonimową, np. jako klucz sortowania lub callback przycisku.
         ttk.Button(controls, text="↑", width=3, command=lambda: self.move_layer(1)).pack(side="left")
         ttk.Button(controls, text="↓", width=3, command=lambda: self.move_layer(-1)).pack(side="left")
         ttk.Label(sidebar, textvariable=self.cursor_position).pack(fill="x")
@@ -69,6 +74,8 @@ class MapTools:
         window.light_theme = self.light_theme
         self.theme_dialog_titlebar(window)
         window.configure(background=ttk.Style(self).lookup("TFrame", "background"))
+        # lambda tworzy krótką funkcję anonimową, np. jako klucz sortowania lub callback przycisku.
+        # bind() wiąże zdarzenie z funkcją obsługi, trace_add() reaguje na zmianę zmiennej Tkinter.
         window.bind("<Escape>", lambda _: window.destroy())
         frame = ttk.Frame(window, padding=16)
         frame.pack(fill="both", expand=True)
@@ -84,6 +91,7 @@ class MapTools:
                 self.logout_pending = False
                 self.schedule_draw()
 
+        # bind() wiąże zdarzenie z funkcją obsługi, trace_add() reaguje na zmianę zmiennej Tkinter.
         window.bind("<Destroy>", resume_tiles)
         ttk.Label(frame, text=f"Zakończyć sesję użytkownika {self.active_user.get()}?").pack()
 
@@ -92,12 +100,16 @@ class MapTools:
                 messagebox.showinfo("Wylogowanie", "Poczekaj na zakończenie operacji PostGIS.", parent=window)
                 return
             for layer in self.layers:
+                # setdefault() pobiera lub tworzy klucz; pop() usuwa i zwraca wskazany element.
                 layer.pop("settings", None)
+            # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
+            # Wyrażenie z for wewnątrz nawiasów tworzy kolekcję lub generator bez rozpisywania osobnej pętli.
             self.layers[:] = [layer for layer in self.layers if not layer.get("is_grid") and "features" in layer]
             self.last_settings.clear()
             self.selected_hexagon = self.object_selection = None
             self.weights = None
             self.use_database_scores()
+            # set() tworzy zbiór bez duplikatów, dict() słownik klucz–wartość, tuple() niezmienną krotkę.
             self.active_user.set("Bez logowania")
             self.auth_button.configure(state="disabled")
             self.add_button.configure(state="normal", text="Zaloguj do PostGIS")
@@ -109,7 +121,9 @@ class MapTools:
         ttk.Button(frame, text="Anuluj", command=window.destroy).pack(side="right", pady=(12, 0))
 
     def pending_db_tiles(self):
+        # Wyrażenie z for wewnątrz nawiasów tworzy kolekcję lub generator bez rozpisywania osobnej pętli.
         keys = {layer["key"] for layer in self.layers if "settings" in layer}
+        # any() zwraca True, gdy co najmniej jeden warunek jest prawdziwy; all() wymaga wszystkich.
         return any(key[0] in keys for key in self.pending)
 
     # Sterowanie kolejnością i widocznością warstw na mapie.
@@ -128,6 +142,7 @@ class MapTools:
         layer = self.selected_layer()
         if layer is None:
             return
+        # set() tworzy zbiór bez duplikatów, dict() słownik klucz–wartość, tuple() niezmienną krotkę.
         layer["visible"].set(not layer["visible"].get())
         self.refresh_layer_tree(layer["key"])
         self.schedule_draw()
@@ -145,15 +160,20 @@ class MapTools:
                 selection.set(path)
 
         def load():
+            # Path tworzy obiekt ścieżki; operator / łączy jej części niezależnie od systemu.
             path = Path(selection.get())
+            # strip() usuwa białe znaki z obu końców napisu; nie usuwa znaków ze środka.
             if not selection.get().strip():
                 return
+            # sorted() tworzy posortowaną listę; sort() zmienia listę w miejscu; reversed() odwraca kolejność iteracji.
+            # glob() wyszukuje pliki według wzorca; rglob() także w podkatalogach.
             paths = sorted(path.glob("*.[sS][hH][pP]")) if path.is_dir() else [path]
             if not paths:
                 messagebox.showerror("SHP", "Brak plików SHP w katalogu.", parent=window)
                 return
             sources = {}
             for shp in paths:
+                # resolve() ustala ścieżkę bezwzględną; with_name()/with_suffix() zmieniają nazwę/rozszerzenie ścieżki.
                 if not shp.with_suffix(".prj").exists():
                     crs = simpledialog.askstring("Brak CRS", f"{shp.name}: podaj EPSG, np. EPSG:2180.",
                                                  parent=window)
@@ -178,6 +198,7 @@ class MapTools:
     def search_dialog(self, zoom=False):
         window, frame = self.modal("Zoom do obiektu" if zoom else "Szukaj")
         layers = {f"{layer['table']} ({layer['key']})": layer for layer in self.layers}
+        # copy() tworzy płytką kopię; deepcopy() kopiuje także zagnieżdżone obiekty.
         layer_choice = ttk.Combobox(frame, state="readonly", values=list(layers), width=45)
         layer_choice.pack(fill="x")
         field_choice = ttk.Combobox(frame, state="readonly")
@@ -197,6 +218,7 @@ class MapTools:
             nonlocal generation
             generation += 1
             layer = layers.get(layer_choice.get())
+            # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
             fields = layer.get("fields", []) if layer else []
             field_choice.configure(values=fields)
             field_choice.set(fields[0] if fields else "")
@@ -207,6 +229,7 @@ class MapTools:
             nonlocal found_layer
             layer = layers.get(layer_choice.get())
             field = field_choice.get()
+            # lower()/upper() zmieniają wielkość liter; casefold() służy do porównań niezależnych od wielkości liter.
             needle = value.get().casefold()
             revision = generation
             if not layer or field not in layer["fields"]:
@@ -214,8 +237,13 @@ class MapTools:
 
             def work():
                 if "features" in layer:
+                    # lower()/upper() zmieniają wielkość liter; casefold() służy do porównań niezależnych od wielkości liter.
+                    # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
                     return [(str(attrs.get(field, "")), geom) for geom, attrs in layer["features"]
                             if needle in str(attrs.get(field, "")).casefold()]
+                # sql.SQL tworzy fragment SQL, sql.Identifier bezpiecznie cytuje nazwę tabeli/kolumny; dane przekazuje się osobno.
+                # ST_Transform() przelicza współrzędne geometrii do docelowego układu SRID.
+                # ST_AsGeoJSON()/ST_AsText()/ST_AsEWKB() serializują geometrię do odpowiedniego formatu.
                 query = sql.SQL("""SELECT coalesce({field}::text, ''),
                     ST_AsGeoJSON(ST_Transform({geom},3857))
                     FROM {table} WHERE {geom} IS NOT NULL
@@ -223,23 +251,35 @@ class MapTools:
                         field=sql.Identifier(field), geom=sql.Identifier(layer["geom"]),
                         table=sql.Identifier(layer["schema"], layer["table"]))
                 if not needle:
+                    # sql.SQL tworzy fragment SQL, sql.Identifier bezpiecznie cytuje nazwę tabeli/kolumny; dane przekazuje się osobno.
+                    # ST_Transform() przelicza współrzędne geometrii do docelowego układu SRID.
+                    # ST_AsGeoJSON()/ST_AsText()/ST_AsEWKB() serializują geometrię do odpowiedniego formatu.
                     query = sql.SQL("""SELECT coalesce({field}::text,''),
                         ST_AsGeoJSON(ST_Transform({geom},3857)) FROM {table}
                         WHERE {geom} IS NOT NULL""").format(
                             field=sql.Identifier(field), geom=sql.Identifier(layer["geom"]),
                             table=sql.Identifier(layer["schema"], layer["table"]))
+                # with otwiera kontekst i automatycznie wykonuje jego procedurę sprzątania (np. zamknięcie pliku).
+                # psycopg.connect() otwiera sesję PostgreSQL z parametrami połączenia; with zarządza kontekstem sesji.
                 with psycopg.connect(**layer["settings"]) as conn:
+                    # execute() wykonuje polecenie SQL, executemany() powtarza je dla kolejnych zestawów parametrów.
+                    # fetchone() pobiera jeden rekord lub None, fetchall() wszystkie pozostałe rekordy wyniku.
                     rows = conn.execute(query, (needle,) if needle else ()).fetchall()
+                # json.loads() zamienia tekst JSON na obiekt Pythona, dumps() wykonuje odwrotną operację.
+                # Shapely shape() tworzy geometrię z mapowania GeoJSON, mapping() odwrotnie, make_valid() naprawia niepoprawną geometrię.
                 return [(text, shape(json.loads(geometry))) for text, geometry in rows]
 
             def finished(found):
                 nonlocal found_layer
+                # Metody winfo_* odczytują informacje o kontrolkach: istnienie, dzieci, wymiary lub klasę.
                 if not window.winfo_exists() or revision != generation:
                     return
                 found_layer = layer
                 matches[:] = found
                 results.delete(*results.get_children())
+                # enumerate() zwraca pary (indeks, element); start ustala pierwszy indeks.
                 for index, (text, _) in enumerate(found):
+                    # append() dodaje jeden element listy, extend() wiele, insert() wstawia na określony indeks.
                     results.insert("", "end", iid=str(index), values=(f"{index + 1}. {text}",))
                 results.heading("value", text=f"Wyniki ({len(found)})")
 
@@ -263,6 +303,8 @@ class MapTools:
         value.bind("<Return>", lambda _: search())
         if layers:
             selected = self.selected_layer()
+            # iter() tworzy iterator; next() pobiera następny element lub podaną wartość domyślną.
+            # items() udostępnia pary klucz–wartość, keys() klucze, values() wartości słownika.
             layer_choice.set(next((name for name, layer in layers.items() if layer is selected), next(iter(layers))))
             choose_field()
         ttk.Button(frame, text="Szukaj", command=search).pack(fill="x", pady=5)
@@ -287,6 +329,7 @@ class MapTools:
 
     def screen_point(self, x, y):
         resolution = WORLD / (TILE_SIZE * 2**self.zoom_level)
+        # Metody winfo_* odczytują informacje o kontrolkach: istnienie, dzieci, wymiary lub klasę.
         return (self.center[0] * WORLD - HALF_WORLD + (x - self.map.winfo_width()/2) * resolution,
                 HALF_WORLD - self.center[1] * WORLD - (y - self.map.winfo_height()/2) * resolution)
 
@@ -325,16 +368,19 @@ class MapTools:
     def points_dialog(self):
         window, frame = self.modal("Warstwa punktowa")
         name = ttk.Entry(frame)
+        # append() dodaje jeden element listy, extend() wiele, insert() wstawia na określony indeks.
         name.insert(0, "Punkty")
         name.pack(fill="x")
         ttk.Label(frame, text="Klikaj na mapie, aby dodawać punkty. Esc kończy dodawanie.").pack(pady=6)
 
         def start(new):
             if new:
+                # strip() usuwa białe znaki z obu końców napisu; nie usuwa znaków ze środka.
                 layer = make_vector(name.get().strip() or "Punkty", [], ["id"], editable=True)
                 self.add_layer(layer)
             else:
                 layer = self.selected_layer()
+                # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
                 if not layer or not layer.get("editable"):
                     return
             self.point_layer = layer
@@ -351,10 +397,12 @@ class MapTools:
             path = filedialog.asksaveasfilename(parent=window, defaultextension=".shp",
                                                 filetypes=[("Shapefile", "*.shp")])
             if path:
+                # try/except obsługuje wyjątki; pozwala przechwycić błąd zamiast niekontrolowanie zakończyć program.
                 try:
                     output = write_points(path, layer["features"])
                     check = read_shp(output)
                     if check["features"] != layer["features"]:
+                        # raise jawnie zgłasza wyjątek, gdy warunek poprawności nie został spełniony.
                         raise ValueError("Ponowny odczyt zwrócił inne punkty.")
                     messagebox.showinfo("Punkty", f"Zapisano i odczytano {len(check['features'])} punktów.", parent=window)
                 except Exception as error:
@@ -390,6 +438,7 @@ class MapTools:
     def draw_overlays(self):
         self.map.delete("overlay")
         selected = self.object_selection
+        # any() zwraca True, gdy co najmniej jeden warunek jest prawdziwy; all() wymaga wszystkich.
         if selected and any(layer["key"] == selected["layer_key"] and layer["visible"].get()
                             for layer in self.layers):
             self.draw_object(selected["geometry"])
@@ -416,6 +465,7 @@ class MapTools:
         self.map.tag_lower(background, item)
 
     def draw_object(self, geometry):
+        # isinstance() sprawdza typ; hasattr() istnienie atrybutu; getattr() pobiera atrybut po nazwie.
         if hasattr(geometry, "geoms"):
             for part in geometry.geoms:
                 self.draw_object(part)
@@ -457,19 +507,24 @@ class MapTools:
     # Okno konfiguracji wag analizy i odświeżanie lokalnego podglądu wyników.
     def analysis_dialog(self):
         window, frame = self.modal("Analiza i wagi")
+        # json.loads() zamienia tekst JSON na obiekt Pythona, dumps() wykonuje odwrotną operację.
+        # read_text()/write_text() odczytują/zapisują tekst pliku, read_bytes() odczytuje surowe bajty.
         config = json.loads((IOP_ROOT / "iop_config.json").read_text(encoding="utf-8"))
         defaults = config["weights"]
         variables = [tk.DoubleVar(value=weight) for weight in (self.weights or defaults)]
         ttk.Label(frame, text="Model waży cztery kryteria. Klasy BDOT w obrębie kryterium mają stałe reguły.\n"
                              "Pokrycie ADJA normalizuje wejścia. Zapis w bazie pozostaje bez zmian.").pack(anchor="w")
+        # zip() łączy odpowiadające sobie elementy kolekcji w krotki, kończąc na najkrótszej.
         for name, var in zip(CRITERIA, variables):
             ttk.Label(frame, text=name).pack(anchor="w", pady=(8, 0))
             label = ttk.Label(frame, text=f"{var.get():.2f}")
             label.pack(anchor="e")
             ttk.Scale(frame, from_=0.01, to=4, variable=var).pack(fill="x")
+            # trace_add reaguje na zmianę wartości suwaka; argumenty domyślne lambda zapamiętują kontrolkę i zmienną z bieżącej iteracji.
             var.trace_add("write", lambda *_args, var=var, label=label: label.configure(text=f"{var.get():.2f}"))
 
         def reset():
+            # zip() łączy odpowiadające sobie elementy kolekcji w krotki, kończąc na najkrótszej.
             for var, default in zip(variables, defaults):
                 var.set(default)
 
@@ -479,14 +534,21 @@ class MapTools:
                 messagebox.showinfo("IOP", "Zaloguj się do PostGIS i wczytaj siatki H3.", parent=window)
                 return
             values = [var.get() for var in variables]
+            # sum() sumuje wartości, min()/max() wybierają skrajne, abs() zwraca wartość bezwzględną.
             config["weights"] = [value * 4 / sum(values) for value in values]
             validate_config(config)
 
             def work():
                 datasets = {}
+                # with otwiera kontekst i automatycznie wykonuje jego procedurę sprzątania (np. zamknięcie pliku).
+                # psycopg.connect() otwiera sesję PostgreSQL z parametrami połączenia; with zarządza kontekstem sesji.
                 with psycopg.connect(**layers[0]["settings"]) as conn:
+                    # execute() wykonuje polecenie SQL, executemany() powtarza je dla kolejnych zestawów parametrów.
                     conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                     for layer in layers:
+                        # sql.SQL tworzy fragment SQL, sql.Identifier bezpiecznie cytuje nazwę tabeli/kolumny; dane przekazuje się osobno.
+                        # ST_Area() oblicza pole w jednostkach układu geometrii, ST_SRID() zwraca identyfikator układu.
+                        # to_jsonb()/jsonb_build_object() tworzą JSONB; string_agg() skleja wartości, md5() liczy skrót kontrolny.
                         query = sql.SQL("SELECT (to_jsonb(h)-'geom') || jsonb_build_object("
                                         "'hex_area', ST_Area(geom)) FROM {} h").format(
                                             sql.Identifier(layer["schema"], layer["table"]))
@@ -498,6 +560,7 @@ class MapTools:
                 self.weights = values
                 self.preview_data = datasets
                 self.low_threshold = config["low_coverage"]
+                # join() skleja napisy z kolekcji, wstawiając między nie separator.
                 self.source_info.set("Źródło IOP: DRY-RUN (wagi sesji)\n" +
                                      " / ".join(f"{w:.2f}" for w in config["weights"]))
                 self.change_display()
@@ -521,6 +584,8 @@ class MapTools:
                 path.set(name)
 
         def export():
+            # strip() usuwa białe znaki z obu końców napisu; nie usuwa znaków ze środka.
+            # Path tworzy obiekt ścieżki; operator / łączy jej części niezależnie od systemu.
             filename = Path(path.get().strip())
             if not path.get().strip() or filename.suffix.lower() != ".pdf":
                 messagebox.showerror("PDF", "Wybierz nazwę pliku z rozszerzeniem .pdf.", parent=window)

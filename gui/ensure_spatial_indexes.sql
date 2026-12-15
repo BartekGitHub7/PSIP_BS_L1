@@ -5,6 +5,7 @@
 DO $$
 DECLARE r record;
 BEGIN
+    -- Katalogi pg_class, pg_namespace i pg_attribute pozwalają odczytać metadane tabel, schematów i kolumn.
     FOR r IN
         SELECT c.oid, n.nspname, c.relname, a.attname, a.attnum
         FROM pg_class c
@@ -17,6 +18,7 @@ BEGIN
           AND t.typname='geometry'
     LOOP
         -- Sprawdzenie, czy istnieje poprawny indeks GiST; tworzenie tylko brakujących indeksów.
+        -- NOT EXISTS sprawdza brak pasującego indeksu; ANY(tablica) porównuje wartość z dowolnym elementem tablicy.
         IF NOT EXISTS (
             SELECT 1 FROM pg_index i
             JOIN pg_class ix ON ix.oid=i.indexrelid
@@ -25,10 +27,12 @@ BEGIN
               AND am.amname='gist' AND i.indpred IS NULL
               AND r.attnum=ANY(i.indkey::smallint[])
         ) THEN
+            -- format(%I) cytuje identyfikatory, GiST wspiera zapytania przestrzenne do kolumny geom.
             EXECUTE format('CREATE INDEX %I ON %I.%I USING gist (%I)',
                 'psip_mvt_geom_' || r.oid, r.nspname,r.relname,r.attname);
             RAISE NOTICE 'Dodano indeks: %.%',r.nspname,r.relname;
         END IF;
+        -- ANALYZE aktualizuje statystyki używane przez optymalizator zapytań.
         EXECUTE format('ANALYZE %I.%I',r.nspname,r.relname);
     END LOOP;
 END $$;

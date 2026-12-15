@@ -25,9 +25,11 @@ DECLARE
     observed_total double precision;
     diff double precision;
 BEGIN
+    -- ST_MakeValid, ST_Collect i ST_UnaryUnion tworzą spójną geometrię granicy.
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom)))
     INTO powiat_geom
     FROM public.powiat;
+    -- ST_IsEmpty wykrywa pustą geometrię; RAISE EXCEPTION przerywa operację błędem.
     IF powiat_geom IS NULL OR ST_IsEmpty(powiat_geom) THEN
         RAISE EXCEPTION 'Brak geometrii powiatu';
     END IF;
@@ -35,6 +37,7 @@ BEGIN
     -- Dla każdej siatki tworzymy kopię danych i przygotowujemy przycięte komórki.
     FOREACH grid_name IN ARRAY ARRAY['h3_r6','h3_r7','h3_r8']
     LOOP
+        -- format() podstawia nazwy i literały do SQL; EXECUTE wykonuje tak przygotowane zapytanie.
         EXECUTE format(
             'INSERT INTO audit.bdot_line_lengths_backup
               (grid_name,h3_id,ot_oipr_l_length_m,ot_skdr_l_length_m,
@@ -47,6 +50,7 @@ BEGIN
         );
 
         DROP TABLE IF EXISTS pg_temp.repair_line_cells;
+        -- ST_Intersection przecina komórkę z powiatem; ST_CollectionExtract(...,3) zostawia poligon.
         EXECUTE format(
             'CREATE TEMP TABLE repair_line_cells ON COMMIT DROP AS
              SELECT g.h3_id,ST_CollectionExtract(
@@ -70,6 +74,7 @@ BEGIN
         LOOP
             target_col := source_name || '_length_m';
 
+            -- ST_Covers sprawdza całkowite pokrycie, w przeciwnym razie długość jest liczona dla ST_Intersection; SUM agreguje fragmenty.
             EXECUTE format(
                 'UPDATE grid.%I g
                  SET %I=COALESCE((
@@ -98,6 +103,7 @@ BEGIN
                  source_name
             ) INTO expected_total USING powiat_geom;
 
+            -- COALESCE(SUM(...),0) zamienia NULL na zero, gdy brak wierszy.
             EXECUTE format('SELECT COALESCE(SUM(%I),0) FROM grid.%I',
                            target_col,grid_name)
             INTO observed_total;

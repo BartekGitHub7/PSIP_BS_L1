@@ -9,6 +9,7 @@ BEGIN
     FOREACH source_name IN ARRAY ARRAY['h3_r6', 'h3_r7', 'h3_r8']
     LOOP
         -- Widok z oryginalna geometria w EPSG:2180.
+        -- format(...,%I) bezpiecznie wstawia nazwę widoku/tabeli do dynamicznego SQL.
         EXECUTE format(
             'CREATE OR REPLACE VIEW grid.%I AS
              SELECT * FROM grid.%I',
@@ -17,6 +18,7 @@ BEGIN
         );
 
         -- Lista wszystkich atrybutow poza geometria.
+        -- string_agg() skleja wartości tekstowe z separatorem; ORDER BY ordinal_position zachowuje kolejność kolumn.
         SELECT string_agg(
             format('h.%I', column_name),
             ', ' ORDER BY ordinal_position
@@ -34,6 +36,7 @@ BEGIN
         );
 
         -- Atrybuty pozostaja, przeliczamy tylko geometrie.
+        -- ST_Transform(geom,3857) przelicza współrzędne, a rzutowanie ::geometry(MultiPolygon,3857) określa typ i SRID wyniku.
         EXECUTE format(
             'CREATE VIEW grid.%I AS
              SELECT %s,

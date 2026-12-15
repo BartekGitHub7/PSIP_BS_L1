@@ -5,6 +5,7 @@ services:
     pull_policy: never
 
     # Poświadczenia i port z danego środowiska muszą być przekazane jako zmienne.
+    # Składnia zmiennej z :? wymaga jej ustawienia i niepustej wartości przed wykonaniem Compose.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Brak POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Brak POSTGRES_PASSWORD}
@@ -20,6 +21,7 @@ services:
     restart: unless-stopped
 
     # Gotowość serwera jest sprawdzana bez modyfikowania istniejącej bazy.
+    # pg_isready sprawdza gotowość serwera; $$ opóźnia rozwinięcie zmiennej do czasu wykonania polecenia wewnątrz kontenera.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s

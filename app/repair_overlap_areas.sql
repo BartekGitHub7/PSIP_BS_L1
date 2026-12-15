@@ -30,6 +30,7 @@ BEGIN
     -- Wymagane tabele/kolumny: przerwij, zanim cokolwiek przeliczymy.
     FOREACH grid_name IN ARRAY ARRAY['h3_r6', 'h3_r7', 'h3_r8']
     LOOP
+        -- to_regclass() zwraca identyfikator istniejącej relacji lub NULL; format(%I) cytuje jej nazwę.
         IF to_regclass(format('grid.%I', grid_name)) IS NULL THEN
             RAISE EXCEPTION 'Brak tabeli grid.%', grid_name;
         END IF;
@@ -52,6 +53,7 @@ BEGIN
     END LOOP;
 
     -- Przygotowanie jednolitej i poprawnej geometrii granicy powiatu.
+    -- ST_MakeValid naprawia geometrię, ST_Collect zbiera obiekty, ST_UnaryUnion usuwa wielokrotne pokrycie.
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom)))
     INTO powiat_geom
     FROM public.powiat;
@@ -77,6 +79,7 @@ BEGIN
             grid_name, backup_rows;
 
         DROP TABLE IF EXISTS pg_temp.clipped_cells;
+        -- ST_Intersection wycina fragment wspólny; ST_CollectionExtract(...,3) wybiera poligony.
         EXECUTE format(
             'CREATE TEMP TABLE clipped_cells ON COMMIT DROP AS
              SELECT g.h3_id,
@@ -103,6 +106,7 @@ BEGIN
 
             -- ST_Collect + ST_UnaryUnion usuwa wielokrotne pokrycie
             -- wewnatrz JEDNEJ warstwy. Nie laczymy roznych warstw BDOT.
+            -- ST_Area mierzy pole unii; ST_Intersects wybiera obiekty przecinające komórkę, COALESCE zapewnia zero przy braku wyników.
             EXECUTE format(
                 'UPDATE grid.%I g
                  SET %I = COALESCE((
@@ -122,6 +126,7 @@ BEGIN
 
             -- Kazda pojedyncza miara powierzchni powinna zmiescic sie
             -- w czesci heksagonu polozonej wewnatrz powiatu.
+            -- COUNT(*) liczy rekordy niespełniające warunku walidacji.
             EXECUTE format(
                 'SELECT count(*)
                  FROM grid.%I g

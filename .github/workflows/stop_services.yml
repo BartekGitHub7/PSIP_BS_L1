@@ -18,6 +18,7 @@ permissions:
   contents: read
 
 # Wspólna blokada z uruchamianiem zapobiega nakładaniu operacji w środowisku.
+# Grupa concurrency ogranicza równoczesne wykonanie operacji dotyczących tej samej bazy.
 concurrency:
   group: postgis-${{ inputs.target_environment }}
   cancel-in-progress: false
@@ -46,7 +47,9 @@ jobs:
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
           ENVIRONMENT: ${{ inputs.target_environment }}
         run: |
+          # Bash przerywa skrypt w razie błędu, nieustawionej zmiennej lub błędu w potoku.
           set -euo pipefail
+          # stop zatrzymuje usługę, ale zachowuje kontener i wolumen danych.
           docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" stop postgis
 
       - name: Show environment containers

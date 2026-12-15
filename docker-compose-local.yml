@@ -9,6 +9,7 @@ services:
       POSTGRES_USER: psip
       POSTGRES_PASSWORD: psip
       POSTGRES_DB: psip
+    # Mapowanie host:kontener udostępnia port 5432 kontenera jako port 5447 hosta.
     ports:
       - "5447:5432"
     volumes:
@@ -26,6 +27,7 @@ services:
       - ./app:/app:ro
       - ./data:/data:ro
       - ./output:/output
+    # tail -f /dev/null utrzymuje kontener Python aktywny do późniejszych poleceń docker exec.
     command: ["tail", "-f", "/dev/null"]
 
 # Nazwany wolumen przechowuje pliki bazy pomiędzy uruchomieniami.

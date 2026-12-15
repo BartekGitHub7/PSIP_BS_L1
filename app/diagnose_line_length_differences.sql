@@ -25,6 +25,7 @@ BEGIN
     FOREACH grid_name IN ARRAY ARRAY['h3_r6', 'h3_r7', 'h3_r8']
     LOOP
         DROP TABLE IF EXISTS pg_temp.audit_line_clipped_cells;
+        -- format() składa zapytanie dynamiczne; ST_Intersection przecina geometrię, ST_CollectionExtract(...,3) wyodrębnia poligony.
         EXECUTE format(
             'CREATE TEMP TABLE audit_line_clipped_cells AS
              SELECT g.h3_id,
@@ -40,6 +41,7 @@ BEGIN
              ) p',
             grid_name
         );
+        -- GiST indeksuje geometrie; ANALYZE dostarcza plannerowi statystyk.
         CREATE INDEX ON audit_line_clipped_cells USING gist (geom);
         ANALYZE audit_line_clipped_cells;
 
@@ -61,6 +63,7 @@ BEGIN
         LOOP
             RAISE NOTICE 'Sprawdzam grid.% / bdot.%', grid_name, lyr.warstwa;
 
+            -- ST_Length mierzy długość, ST_Intersects sprawdza przecięcie; COALESCE(SUM(...),0) zastępuje brak długości zerem.
             EXECUTE format(
                 'INSERT INTO audit_line_object_diffs (
                     siatka, warstwa, ogc_fid,
@@ -102,6 +105,7 @@ END
 $$;
 
 -- PODSUMOWANIE: 9 kombinacji siatka-warstwa.
+-- COUNT liczy wiersze, SUM sumuje długości, ABS określa rozmiar różnicy bez znaku.
 SELECT x.siatka, x.warstwa,
        count(d.ogc_fid) AS obiekty_z_roznica,
        round(COALESCE(sum(d.roznica_m),0)::numeric,3) AS suma_roznic_m,

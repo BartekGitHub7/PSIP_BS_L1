@@ -1,7 +1,9 @@
 @echo off
 REM Uruchomienie GUI: najpierw gotowe EXE, w razie jego braku Python z lokalnego srodowiska.
+REM %~dp0 to dysk i katalog skryptu, niezaleznie od biezacego katalogu roboczego.
 setlocal
 if exist "%~dp0dist\PSIP_Mapa\PSIP_Mapa.exe" (
+    REM start uruchamia program; pierwsze puste cudzyslowy to tytul okna, exit /b 0 oznacza sukces.
     start "" "%~dp0dist\PSIP_Mapa\PSIP_Mapa.exe"
     exit /b 0
 )

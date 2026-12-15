@@ -27,14 +27,17 @@ jobs:
           python-version: '3.12'
       - name: Build and smoke-test Windows application
         shell: pwsh
+        # Get-Command python znajduje polecenie Python; .Source zwraca ścieżkę wykonywalną.
         run: ./gui/build_windows.ps1 -PythonExecutable (Get-Command python).Source
       - name: Record resolved build dependencies
         shell: pwsh
         run: |
+          # pip freeze zapisuje wersje zainstalowanych pakietów; potok | przekazuje tekst do Out-File.
           ./.venv-build/Scripts/python.exe -m pip freeze | Out-File -FilePath ./dist/PSIP_Mapa/build-dependencies.txt -Encoding utf8
           Copy-Item ./docs/GUI.md ./dist/PSIP_Mapa/GUI.md
           Copy-Item ./docs/WINDOWS_EXE.md ./dist/PSIP_Mapa/WINDOWS_EXE.md
       - name: Upload application
+        # upload-artifact zachowuje wynik budowy w GitHub Actions, a retention-days określa okres dostępności.
         uses: actions/upload-artifact@v4
         with:
           name: PSIP_Mapa_Windows

@@ -18,7 +18,9 @@ def export_pdf(filename, image, layers, scale, mode, source, render_lock):
     rows = 1 + (len(layers) - 1) // 3 if layers else 0
     footer = 0.55 + rows * 0.76
     page_height = map_height + footer + 0.52
+    # with otwiera kontekst i automatycznie wykonuje jego procedurę sprzątania (np. zamknięcie pliku).
     with render_lock:
+        # Matplotlib Figure przechowuje rysunek; CanvasAgg/Pdf renderuje go do obrazu/PDF, kolekcje grupują obiekty graficzne.
         figure = Figure(figsize=(10.4, page_height), facecolor="white", dpi=max(100, width/10))
         axes = figure.add_axes((0.2/10.4, footer/page_height, 10/10.4, map_height/page_height))
         axes.imshow(image)
@@ -29,16 +31,22 @@ def export_pdf(filename, image, layers, scale, mode, source, render_lock):
             y = height - 18
             axes.plot([16, 16, 16+length, 16+length], [y-5, y, y, y-5], color="white", lw=5)
             axes.plot([16, 16, 16+length, 16+length], [y-5, y, y, y-5], color="black", lw=1.4)
+            # set() tworzy zbiór bez duplikatów, dict() słownik klucz–wartość, tuple() niezmienną krotkę.
             axes.text(16, y-8, label, fontsize=8, bbox=dict(facecolor="white", edgecolor="none", pad=1))
         figure.text(0.02, 0.18/page_height, "EPSG:3857" + ("   |   " + source if source else ""), fontsize=9)
         # Legenda warstw: skala tematyczna dla siatek i pojedyncze symbole dla pozostałych warstw.
+        # enumerate() zwraca pary (indeks, element); start ustala pierwszy indeks.
+        # sorted() tworzy posortowaną listę; sort() zmienia listę w miejscu; reversed() odwraca kolejność iteracji.
+        # Wyrażenie z for wewnątrz nawiasów tworzy kolekcję lub generator bez rozpisywania osobnej pętli.
         for index, layer in enumerate(reversed(layers)):
             x = 0.02 + index % 3 * 0.32
             y = (footer - 0.19 - index//3 * 0.76) / page_height
+            # join() skleja napisy z kolekcji, wstawiając między nie separator.
             title = "\n".join(wrap(layer["table"], width=34, max_lines=2, placeholder="…"))
             figure.text(x, y, title, fontsize=8, va="top")
             y -= 0.34 / page_height
             if layer["is_grid"]:
+                # Wyrażenie z for wewnątrz nawiasów tworzy kolekcję lub generator bez rozpisywania osobnej pętli.
                 for step in range(28):
                     color = passability_color(legend_value(2*step/27-1, mode), mode)
                     figure.add_artist(Rectangle((x+step*0.002, y), 0.0021, 0.10/page_height,
@@ -54,10 +62,18 @@ def export_pdf(filename, image, layers, scale, mode, source, render_lock):
                 figure.add_artist(Rectangle((x, y), 0.024, 0.10/page_height,
                                             transform=figure.transFigure, color=layer["color"], linewidth=0))
         # Zapis przez plik tymczasowy; zastąpienie pliku docelowego dopiero po wygenerowaniu PDF.
+        # with otwiera kontekst i automatycznie wykonuje jego procedurę sprzątania (np. zamknięcie pliku).
+        # Tymczasowy katalog/plik izoluje wyniki testu lub eksportu od docelowych danych.
         with NamedTemporaryFile(dir=filename.parent, suffix=".pdf", delete=False) as temporary:
+            # Path tworzy obiekt ścieżki; operator / łączy jej części niezależnie od systemu.
             path = Path(temporary.name)
+        # try/except obsługuje wyjątki; pozwala przechwycić błąd zamiast niekontrolowanie zakończyć program.
         try:
+            # Matplotlib Figure przechowuje rysunek; CanvasAgg/Pdf renderuje go do obrazu/PDF, kolekcje grupują obiekty graficzne.
             FigureCanvasPdf(figure).print_pdf(path)
+            # replace() na napisie zwraca nowy napis z podmienionymi fragmentami; na pliku os.replace() zastępuje plik docelowy.
+            # os.replace() zastępuje plik docelowy, unlink() usuwa plik; missing_ok=True toleruje jego brak.
             os.replace(path, filename)
         finally:
+            # os.replace() zastępuje plik docelowy, unlink() usuwa plik; missing_ok=True toleruje jego brak.
             path.unlink(missing_ok=True)

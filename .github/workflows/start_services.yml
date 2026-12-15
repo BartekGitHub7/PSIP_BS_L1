@@ -13,6 +13,7 @@ permissions:
   contents: read
 
 # Operacje tego samego środowiska nie mogą równocześnie zmieniać kontenera.
+# concurrency grupuje zadania według środowiska; cancel-in-progress: false nie anuluje aktywnego zadania.
 concurrency:
   group: postgis-${{ github.ref_name }}
   cancel-in-progress: false
@@ -22,6 +23,7 @@ jobs:
   start-db:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
+    # contains() sprawdza obecność gałęzi na liście; fromJSON() zamienia zapis JSON na tablicę.
     if: ${{ contains(fromJSON('["env-test", "env-qa", "main"]'), github.ref_name) }}
     environment:
       name: ${{ github.ref_name }}
@@ -40,7 +42,9 @@ jobs:
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
         run: |
           set -euo pipefail
+          # -f wybiera plik Compose, -p nazwę projektu; config --quiet waliduje konfigurację bez jej wypisywania.
           docker compose -f docker-compose-remote.yml -p "remote-db-$GITHUB_REF_NAME" config --quiet
+          # up -d uruchamia w tle; --wait czeka na gotowość usług zgodnie z healthcheck.
           docker compose -f docker-compose-remote.yml -p "remote-db-$GITHUB_REF_NAME" up -d --wait --wait-timeout 120
 
       - name: Show running containers

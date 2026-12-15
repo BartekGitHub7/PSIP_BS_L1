@@ -29,6 +29,10 @@ from matplotlib.collections import PathCollection, LineCollection
 from matplotlib.path import Path
 
 # The source checkout and the Windows bundle use the same IOP model.
+# append() dodaje jeden element listy, extend() wiele, insert() wstawia na określony indeks.
+# Path tworzy obiekt ścieżki; operator / łączy jej części niezależnie od systemu.
+# resolve() ustala ścieżkę bezwzględną; with_name()/with_suffix() zmieniają nazwę/rozszerzenie ścieżki.
+# sys.path.insert(0, ...) umieszcza katalog na początku ścieżki wyszukiwania importów Pythona.
 sys.path.insert(0, str(FilePath(__file__).resolve().parents[1]))
 from map_tools import MapTools
 from map_layers import HALF_WORLD, WORLD, TILE_SIZE, EXTENT, ORTO_SOURCE, ortho_tile, scale_bar, tile_bounds, vector_tile
@@ -37,15 +41,19 @@ from map_layers import HALF_WORLD, WORLD, TILE_SIZE, EXTENT, ORTO_SOURCE, ortho_
 COLORS = ["#70a9d1", "#e49b55", "#86b875", "#b28bc4", "#df7777"]
 BUFFER = 64
 CACHE_LIMIT = 192  # około 48 MiB obrazów RGBA
+# Queue przekazuje wyniki między wątkami; ThreadPoolExecutor zarządza pulą; Lock synchronizuje dostęp.
 RENDER_LOCK = threading.Lock()  # Matplotlib nie jest bezpieczny wielowątkowo
 
 
+# set() tworzy zbiór bez duplikatów, dict() słownik klucz–wartość, tuple() niezmienną krotkę.
 THEME = dict(bg="#0b1120", panel="#111c2e", surface="#19283e",
              hover="#243952", border="#2a3b52", text="#e6edf7",
              muted="#94a3b8", accent="#38bdf8", map="#0f172a")
 
 
+# copy() tworzy płytką kopię; deepcopy() kopiuje także zagnieżdżone obiekty.
 DARK_THEME = THEME.copy()
+# set() tworzy zbiór bez duplikatów, dict() słownik klucz–wartość, tuple() niezmienną krotkę.
 LIGHT_THEME = dict(bg="#f1f5f9", panel="#ffffff", surface="#e2e8f0",
                    hover="#cbd5e1", border="#94a3b8", text="#172033",
                    muted="#475569", accent="#0369a1", map="#e5edf4")
@@ -54,10 +62,13 @@ LIGHT_THEME = dict(bg="#f1f5f9", panel="#ffffff", surface="#e2e8f0",
 # Wygląd aplikacji: generowanie ikony i konfiguracja motywu interfejsu.
 def application_icon():
     """Ikona generowana z geometrii, bez zewnętrznych zasobów."""
+    # Pillow tworzy/odczytuje obrazy; PhotoImage opakowuje obraz w format wyświetlany przez Tkinter.
     image = Image.new("RGBA",(256,256),(0,0,0,0))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((4,4,252,252),radius=54,fill=THEME["bg"])
     for cx,cy,color in [(87,88,"#164e63"),(163,88,"#0c4a6e"),(125,155,"#0891b2")]:
+        # Funkcje math: floor zaokrągla w dół, log2/log10 liczą logarytm, radians przelicza stopnie, copysign kopiuje znak.
+        # Wyrażenie z for wewnątrz nawiasów tworzy kolekcję lub generator bez rozpisywania osobnej pętli.
         points=[(cx+47*math.cos(math.radians(a)),cy+47*math.sin(math.radians(a)))
                 for a in (30,90,150,210,270,330)]
         draw.polygon(points,fill=color)
@@ -116,18 +127,23 @@ def apply_dark_theme(root):
     style.configure("TLabelframe",background=THEME["panel"],bordercolor=THEME["border"],borderwidth=1)
     style.configure("TLabelframe.Label",background=THEME["panel"],foreground=THEME["muted"],font=("Segoe UI",9,"bold"))
     style.configure("Status.TLabel",background=THEME["bg"],foreground=THEME["muted"],padding=(14,8),font=("Segoe UI",9))
+    # Pillow tworzy/odczytuje obrazy; PhotoImage opakowuje obraz w format wyświetlany przez Tkinter.
     root._app_icon = ImageTk.PhotoImage(application_icon(),master=root)
     root.iconphoto(True,root._app_icon)
     if sys.platform == "win32":
+        # lambda tworzy krótką funkcję anonimową, np. jako klucz sortowania lub callback przycisku.
+        # Tkinter after() planuje wywołanie w pętli zdarzeń po podanej liczbie ms; after_cancel() je anuluje.
         root.after(100, lambda: dark_titlebar(root))
 
 
 def dark_titlebar(window):
     if sys.platform != "win32":
         return
+    # try/except obsługuje wyjątki; pozwala przechwycić błąd zamiast niekontrolowanie zakończyć program.
     try:
         import ctypes
         hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
+        # isinstance() sprawdza typ; hasattr() istnienie atrybutu; getattr() pobiera atrybut po nazwie.
         enabled = ctypes.c_int(int(not getattr(window, "light_theme", False)))
         for attribute in (20,19):
             result = ctypes.windll.dwmapi.DwmSetWindowAttribute(
@@ -143,12 +159,17 @@ def describe_layer(connection, row, settings):
     schema, table, geom, srid = row
     srid = int(srid)
     if srid <= 0:
+        # raise jawnie zgłasza wyjątek, gdy warunek poprawności nie został spełniony.
         raise ValueError(f"{schema}.{table}: nieznany SRID")
     display_name = f"{schema}.{table}"
     # Te konkretne widoki utworzono wcześniej jako aliasy naszych tabel H3.
+    # re.search szuka dopasowania w napisie; re.fullmatch wymaga dopasowania całego napisu.
     match = re.fullmatch(r"h3_r([678])_(2180|3857)", table)
     if schema == "grid" and match:
+        # group() pobiera fragment dopasowany przez wyrażenie regularne; numer oznacza grupę nawiasową.
         source = f"h3_r{match.group(1)}"
+        # execute() wykonuje polecenie SQL, executemany() powtarza je dla kolejnych zestawów parametrów.
+        # fetchone() pobiera jeden rekord lub None, fetchall() wszystkie pozostałe rekordy wyniku.
         source_row = connection.execute(
             "SELECT f_geometry_column, srid FROM public.geometry_columns "
             "WHERE f_table_schema=%s AND f_table_name=%s", (schema, source)
@@ -156,13 +177,18 @@ def describe_layer(connection, row, settings):
         if source_row:
             table, (geom, srid) = source, source_row
             srid = int(srid)
+    # execute() wykonuje polecenie SQL, executemany() powtarza je dla kolejnych zestawów parametrów.
     columns = {r[0] for r in connection.execute(
         "SELECT column_name FROM information_schema.columns "
         "WHERE table_schema=%s AND table_name=%s", (schema, table)
     )}
+    # iter() tworzy iterator; next() pobiera następny element lub podaną wartość domyślną.
     identity = next((c for c in ("h3_id", "ogc_fid", "fid", "id") if c in columns), None)
     if identity is None:
         raise ValueError(f"{display_name}: brak kolumny ID (h3_id / ogc_fid / fid / id)")
+    # sql.SQL tworzy fragment SQL, sql.Identifier bezpiecznie cytuje nazwę tabeli/kolumny; dane przekazuje się osobno.
+    # ST_Transform() przelicza współrzędne geometrii do docelowego układu SRID.
+    # ST_MakePoint() tworzy punkt, ST_SetSRID() nadaje oznaczenie układu bez transformacji, ST_Intersects() sprawdza przecięcie.
     q = sql.SQL("""
         WITH e AS (
             SELECT ST_Envelope(ST_Transform(ST_SetSRID(ST_Extent({geom})::geometry,
@@ -170,7 +196,10 @@ def describe_layer(connection, row, settings):
         )
         SELECT ST_XMin(g), ST_YMin(g), ST_XMax(g), ST_YMax(g) FROM e
     """).format(geom=sql.Identifier(geom), table=sql.Identifier(schema, table))
+    # fetchone() pobiera jeden rekord lub None, fetchall() wszystkie pozostałe rekordy wyniku.
     bounds = connection.execute(q, (srid,)).fetchone()
+    # re.search szuka dopasowania w napisie; re.fullmatch wymaga dopasowania całego napisu.
+    # copy() tworzy płytką kopię; deepcopy() kopiuje także zagnieżdżone obiekty.
     return dict(name=display_name, schema=schema, table=table, geom=geom,
                 srid=srid, identity=identity, settings=dict(settings),
                 is_grid=(schema == "grid" and bool(re.fullmatch(r"h3_r[678]",table))),
@@ -184,6 +213,9 @@ def tile_query(layer):
     # Indeksowana kolumna po LEWEJ stronie && pozostaje bez transformacji.
     # Transformujemy bufor kafelka do SRID tabeli. Geometrię wybranych
     # obiektów transformujemy do 3857 dopiero do kodowania MVT.
+    # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
+    # sql.SQL tworzy fragment SQL, sql.Identifier bezpiecznie cytuje nazwę tabeli/kolumny; dane przekazuje się osobno.
+    # ST_Transform() przelicza współrzędne geometrii do docelowego układu SRID.
     return sql.SQL("""
         WITH bounds AS (
             SELECT ST_TileEnvelope(%s,%s,%s) AS tile,
@@ -222,6 +254,7 @@ def tile_intersects(bounds, z, x, y):
 
 # Pobieranie kafelka zależnie od źródła: WMS, lokalna warstwa wektorowa lub PostGIS.
 def fetch_tile(layer, z, x, y):
+    # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
     if layer.get("ortho"):
         return ortho_tile(z, x, y)
     if "features" in layer:
@@ -229,19 +262,27 @@ def fetch_tile(layer, z, x, y):
     # Kilkanaście odcinków na bok: bezpieczniejsza transformacja obwiedni
     # z Mercatora do lokalnego układu niż transformacja samych narożników.
     segment = WORLD / (2**z) / 16
+    # with otwiera kontekst i automatycznie wykonuje jego procedurę sprzątania (np. zamknięcie pliku).
+    # psycopg.connect() otwiera sesję PostgreSQL z parametrami połączenia; with zarządza kontekstem sesji.
     with psycopg.connect(**layer["settings"]) as connection:
+        # fetchone() pobiera jeden rekord lub None, fetchall() wszystkie pozostałe rekordy wyniku.
         blob = connection.execute(tile_query(layer),
             (z,x,y,z,x,y,segment,layer["srid"])).fetchone()[0]
     blob = bytes(blob) if blob else b""
+    # decode() rozpakowuje binarny kafelek MVT do struktur Pythona zawierających obiekty i atrybuty.
     features = [] if not blob else mapbox_vector_tile.decode(blob)["features"]["features"]
     for feature in features:
+        # setdefault() pobiera lub tworzy klucz; pop() usuwa i zwraca wskazany element.
         props=feature.setdefault('properties',{})
+        # get() na słowniku pobiera wartość dla klucza lub domyślną, zamiast zgłaszać KeyError.
         props['przejezdnosc'],props['coverage']=preview_value(layer,props.get('id'),props.get('przejezdnosc'),props.get('coverage'))
     image=paint_tile(features, layer['color'], layer.get('is_grid',False),
                      layer.get('scale_mode','reference'),layer.get('low_threshold',0.1))
     if layer.get('context'):
         for table,color in [('ot_skdr_l','#242424'),('ot_swrs_l','#0066cc')]:
             context=dict(layer,schema='bdot',table=table,identity='ogc_fid',geom='geom',is_grid=False,has_passability=False,has_coverage=False)
+            # with otwiera kontekst i automatycznie wykonuje jego procedurę sprzątania (np. zamknięcie pliku).
+            # psycopg.connect() otwiera sesję PostgreSQL z parametrami połączenia; with zarządza kontekstem sesji.
             with psycopg.connect(**layer['settings']) as connection:
                 overlay=connection.execute(tile_query(context),(z,x,y,z,x,y,segment,layer['srid'])).fetchone()[0]
             overlay=bytes(overlay) if overlay else b''
@@ -259,6 +300,7 @@ def polygon_patch(polygon):
 
     for ring in [polygon.exterior, *polygon.interiors]:
         coordinates = list(ring.coords)
+        # append() dodaje jeden element listy, extend() wiele, insert() wstawia na określony indeks.
         vertices.extend((x, y) for x, y, *_ in coordinates)
         codes.extend(
             [Path.MOVETO]
@@ -266,6 +308,7 @@ def polygon_patch(polygon):
             + [Path.CLOSEPOLY]
         )
 
+    # Path tworzy obiekt ścieżki; operator / łączy jej części niezależnie od systemu.
     return Path(vertices, codes)
 
 
@@ -281,6 +324,7 @@ def collect_parts(geometry, polygons, lines, points):
         lines.append([(x, y) for x, y, *_ in geometry.coords])
     elif kind == "Point":
         points.append((geometry.x, geometry.y))
+    # isinstance() sprawdza typ; hasattr() istnienie atrybutu; getattr() pobiera atrybut po nazwie.
     elif hasattr(geometry, "geoms"):
         for part in geometry.geoms:
             collect_parts(part, polygons, lines, points)
@@ -296,6 +340,7 @@ def paint_tile(features, color, thematic=False, scale_mode="reference", low_thre
         np,nl,nt = len(polygons),len(lines),len(points)
         feature_color = (passability_color(feature.get("properties",{}).get("przejezdnosc"),scale_mode)
                          if thematic else color)
+        # Shapely shape() tworzy geometrię z mapowania GeoJSON, mapping() odwrotnie, make_valid() naprawia niepoprawną geometrię.
         collect_parts(shape(feature["geometry"]), polygons, lines, points)
         coverage=feature.get('properties',{}).get('coverage')
         if thematic and coverage is not None and coverage < low_threshold:
@@ -304,6 +349,7 @@ def paint_tile(features, color, thematic=False, scale_mode="reference", low_thre
         line_colors.extend([feature_color]*(len(lines)-nl))
         point_colors.extend([feature_color]*(len(points)-nt))
     with RENDER_LOCK:
+        # Matplotlib Figure przechowuje rysunek; CanvasAgg/Pdf renderuje go do obrazu/PDF, kolekcje grupują obiekty graficzne.
         fig = Figure(figsize=(TILE_SIZE/100, TILE_SIZE/100), dpi=100)
         fig.patch.set_alpha(0)
         ax = fig.add_axes([0,0,1,1])
@@ -312,6 +358,7 @@ def paint_tile(features, color, thematic=False, scale_mode="reference", low_thre
         ax.set_xlim(0,EXTENT)
         ax.set_ylim(0,EXTENT)
         if polygons:
+            # Matplotlib Figure przechowuje rysunek; CanvasAgg/Pdf renderuje go do obrazu/PDF, kolekcje grupują obiekty graficzne.
             ax.add_collection(PathCollection(polygons, facecolors=polygon_colors,
                 edgecolors="#3d4855", linewidths=0.55, antialiaseds=False), autolim=False)
         if low_polygons:
@@ -345,11 +392,13 @@ class GISApp(MapTools, tk.Tk):
         self.style_revision=0
         self.preview_data=None
         self.low_threshold=0.1
+        # Zmienne Tkinter przechowują wartości kontrolek; get()/set() odczytują i ustawiają ich stan.
         self.scale_mode=tk.StringVar(value="reference")
         self.context_map=tk.BooleanVar(value=False)
         self.source_info=tk.StringVar(value="Źródło IOP: PostGIS")
         self.last_settings = {}
         self.ortho_error = ""
+        # Queue przekazuje wyniki między wątkami; ThreadPoolExecutor zarządza pulą; Lock synchronizuje dostęp.
         self.events = queue.Queue()
         self.tile_events = queue.Queue()
         self.pool = ThreadPoolExecutor(max_workers=3)
@@ -374,6 +423,7 @@ class GISApp(MapTools, tk.Tk):
         self.status = tk.StringVar(value="Gotowe | MVT | mapa EPSG:3857")
         self.protocol("WM_DELETE_WINDOW", self.close_app)
         header = ttk.Frame(self,style="Header.TFrame",padding=(20,14))
+        # pack()/grid() rozmieszczają kontrolki w kontenerze według wybranych zasad.
         header.pack(fill="x")
         ttk.Label(header,text="PSIP MAP",style="Brand.TLabel").pack(side="left")
         ttk.Label(header,text="Analiza terenu  /  powiat radomszczański",style="BrandSub.TLabel").pack(side="left",padx=20)
@@ -384,6 +434,7 @@ class GISApp(MapTools, tk.Tk):
         self.add_button.pack(side="left")
         ttk.Button(toolbar,text="Dopasuj widok",command=self.fit_layers).pack(side="left",padx=(10,4))
         ttk.Button(toolbar,text="Odśwież mapę",command=self.clear_cache).pack(side="left",padx=4)
+        # lambda tworzy krótką funkcję anonimową, np. jako klucz sortowania lub callback przycisku.
         ttk.Button(toolbar,text="＋",width=3,command=lambda:self.change_zoom(1)).pack(side="left",padx=(16,4))
         ttk.Button(toolbar,text="−",width=3,command=lambda:self.change_zoom(-1)).pack(side="left")
         ttk.Label(toolbar,text="Przesuwanie: lewy przycisk   ·   Zoom: kółko",style="Muted.TLabel").pack(side="right",padx=8)
@@ -400,6 +451,8 @@ class GISApp(MapTools, tk.Tk):
         self.sidebar_canvas.pack(side='left',fill='both',expand=True)
         sidebar = ttk.Frame(self.sidebar_canvas,padding=(14,14),width=320)
         side_window=self.sidebar_canvas.create_window((0,0),window=sidebar,anchor='nw')
+        # lambda tworzy krótką funkcję anonimową, np. jako klucz sortowania lub callback przycisku.
+        # bind() wiąże zdarzenie z funkcją obsługi, trace_add() reaguje na zmianę zmiennej Tkinter.
         sidebar.bind('<Configure>',lambda e:self.sidebar_canvas.configure(scrollregion=self.sidebar_canvas.bbox('all')))
         self.sidebar_canvas.bind('<Configure>',lambda e:self.sidebar_canvas.itemconfigure(side_window,width=e.width))
         ttk.Label(sidebar,text="WARSTWY MAPY",style="Title.TLabel").pack(anchor="w")
@@ -429,6 +482,7 @@ class GISApp(MapTools, tk.Tk):
         legend.pack(fill="x",pady=6)
         ttk.Radiobutton(legend,text='Referencyjna −1…+1',variable=self.scale_mode,value='reference').pack(anchor='w')
         ttk.Radiobutton(legend,text='Kontrastowa −0,5…+0,5',variable=self.scale_mode,value='contrast').pack(anchor='w')
+        # trace_add('write', ...) wywołuje funkcję po zmianie wartości StringVar; lambda *_ przyjmuje dodatkowe argumenty zdarzenia.
         self.scale_mode.trace_add('write',lambda *_:self.change_display())
         self.legend_bar=tk.Canvas(legend,width=240,height=48,bg=THEME['panel'],highlightthickness=0)
         self.legend_bar.pack(fill='x',pady=4)
@@ -446,6 +500,7 @@ class GISApp(MapTools, tk.Tk):
                 self.sidebar_canvas.yview_scroll(-1 if event.delta>0 else 1,'units')
                 return 'break'
             widget.bind('<MouseWheel>',scroll)
+            # Metody winfo_* odczytują informacje o kontrolkach: istnienie, dzieci, wymiary lub klasę.
             for child in widget.winfo_children():bind_sidebar_wheel(child)
         bind_sidebar_wheel(sidebar)
         map_panel = ttk.Frame(layout)
@@ -467,6 +522,7 @@ class GISApp(MapTools, tk.Tk):
         self.map.bind("<Button-5>",lambda e:self.change_zoom(-1,e.x,e.y))
         ttk.Label(self,textvariable=self.status,style="Status.TLabel").pack(fill="x")
         self.schedule_draw()
+        # Tkinter after() planuje wywołanie w pętli zdarzeń po podanej liczbie ms; after_cancel() je anuluje.
         self.after(100,self.process_events)
         self.after(50,self.process_tiles)
 
@@ -493,6 +549,7 @@ class GISApp(MapTools, tk.Tk):
             layer.update(scale_mode=self.scale_mode.get(),context=self.context_map.get(),low_threshold=self.low_threshold,
                          preview=None if self.preview_data is None else self.preview_data.get(layer['table'],{}))
         self.draw_legend()
+        # isinstance() sprawdza typ; hasattr() istnienie atrybutu; getattr() pobiera atrybut po nazwie.
         if hasattr(self, 'layer_tree'):
             selected = self.selected_layer()
             self.refresh_layer_tree(selected['key'] if selected else None)
@@ -514,7 +571,10 @@ class GISApp(MapTools, tk.Tk):
                 expected=report.get('source_fingerprints',{}).get(layer['table'])
                 if not expected:
                     raise ValueError('Raport nie ma odcisków danych. Uruchom aktualny dry-run.')
+                # psycopg.connect() otwiera sesję PostgreSQL z parametrami połączenia; with zarządza kontekstem sesji.
                 with psycopg.connect(**layer['settings']) as conn:
+                    # sql.SQL tworzy fragment SQL, sql.Identifier bezpiecznie cytuje nazwę tabeli/kolumny; dane przekazuje się osobno.
+                    # to_jsonb()/jsonb_build_object() tworzą JSONB; string_agg() skleja wartości, md5() liczy skrót kontrolny.
                     actual=conn.execute(sql.SQL("SELECT md5(string_agg(to_jsonb(h)::text, '' ORDER BY h3_id)) FROM {} h").format(sql.Identifier('grid',layer['table']))).fetchone()[0]
                 if actual!=expected:
                     raise ValueError('Dane w bazie zmieniły się od dry-run. Przelicz raport.')
@@ -583,6 +643,7 @@ class GISApp(MapTools, tk.Tk):
             ("Użytkownik","psip"),("Hasło",""),
         ]
         fields = {}
+        # enumerate() zwraca pary (indeks, element); start ustala pierwszy indeks.
         for idx,(label,default) in enumerate(defaults):
             ttk.Label(form,text=label).grid(row=idx,column=0,sticky="w",pady=7)
             var=tk.StringVar(value=self.last_settings.get(label,default))
@@ -593,6 +654,7 @@ class GISApp(MapTools, tk.Tk):
 
         def connect():
             try:
+                # strip() usuwa białe znaki z obu końców napisu; nie usuwa znaków ze środka.
                 settings=dict(
                     host=fields["Host"].get().strip(),
                     port=int(fields["Port"].get()),
@@ -630,8 +692,10 @@ class GISApp(MapTools, tk.Tk):
 
             def finished(result):
                 loaded, user = result
+                # Metody winfo_* odczytują informacje o kontrolkach: istnienie, dzieci, wymiary lub klasę.
                 if not dialog.winfo_exists():
                     return
+                # items() udostępnia pary klucz–wartość, keys() klucze, values() wartości słownika.
                 self.last_settings={
                     label:var.get() for label,var in fields.items() if label!="Hasło"
                 }
@@ -675,6 +739,7 @@ class GISApp(MapTools, tk.Tk):
 
     def choose_resolution(self, name):
         """Włącz wybraną siatkę bez zmiany widoczności pozostałych warstw."""
+        # iter() tworzy iterator; next() pobiera następny element lub podaną wartość domyślną.
         active=next((l for l in self.layers if l["table"]==name),None)
         if active is None:
             return
@@ -690,6 +755,7 @@ class GISApp(MapTools, tk.Tk):
 
     def selected_layer(self):
         selection=self.layer_tree.selection()
+        # split() dzieli napis na listę części według separatora (domyślnie białych znaków).
         return next((l for l in self.layers
                      if selection and str(l["key"])==selection[0].split(":")[0]),None)
 
@@ -697,6 +763,7 @@ class GISApp(MapTools, tk.Tk):
         for item in self.layer_tree.get_children():
             self.layer_tree.delete(item)
         self.legend_icons.clear()
+        # sorted() tworzy posortowaną listę; sort() zmienia listę w miejscu; reversed() odwraca kolejność iteracji.
         for layer in reversed(self.layers):
             key = str(layer["key"])
             self.layer_tree.insert("", "end", iid=key, open=True,
@@ -727,6 +794,7 @@ class GISApp(MapTools, tk.Tk):
         elif "features" in layer:
             self.layer_info.set(f"{layer['table']} · {len(layer['features'])} obiektów · EPSG:3857")
         else:
+            # lower()/upper() zmieniają wielkość liter; casefold() służy do porównań niezależnych od wielkości liter.
             self.layer_info.set(f"Aktywna siatka: {layer['table'].upper()}\n"
                 "Przejezdność −1…+1; NULL = brak obliczeń."
                 + ("" if layer["has_passability"] else
@@ -754,6 +822,7 @@ class GISApp(MapTools, tk.Tk):
     def fit_bounds(self,bounds):
         if not bounds:
             return
+        # sum() sumuje wartości, min()/max() wybierają skrajne, abs() zwraca wartość bezwzględną.
         xmin,ymin = min(b[0] for b in bounds),min(b[1] for b in bounds)
         xmax,ymax = max(b[2] for b in bounds),max(b[3] for b in bounds)
         self.center = ((xmin+xmax)/2/WORLD+0.5, 0.5-(ymin+ymax)/2/WORLD)
@@ -763,6 +832,7 @@ class GISApp(MapTools, tk.Tk):
             self.zoom_level = 17
             self.schedule_draw()
             return
+        # Funkcje math: floor zaokrągla w dół, log2/log10 liczą logarytm, radians przelicza stopnie, copysign kopiuje znak.
         self.zoom_level = max(0,min(20,math.floor(math.log2(1/(fraction*TILE_SIZE*1.1)))))
         self.schedule_draw()
 
@@ -818,6 +888,7 @@ class GISApp(MapTools, tk.Tk):
             def work():
                 value = (sql.SQL(', "przejezdnosc"::double precision') if layer["has_passability"]
                          else sql.SQL(', NULL::double precision')) if layer.get("is_grid") else sql.SQL("")
+                # ST_AsGeoJSON()/ST_AsText()/ST_AsEWKB() serializują geometrię do odpowiedniego formatu.
                 query = sql.SQL("SELECT {id}::text, ST_AsText({geom}){value} FROM {table} "
                                 "ORDER BY {id} LIMIT 101 OFFSET %s").format(
                     id=sql.Identifier(layer["identity"]),geom=sql.Identifier(layer["geom"]),
@@ -881,6 +952,7 @@ class GISApp(MapTools, tk.Tk):
         self.visible_keys = set()
         self.map.delete("tile")
         self.map.delete("empty")
+        # any() zwraca True, gdy co najmniej jeden warunek jest prawdziwy; all() wymaga wszystkich.
         if not self.ortho and not any(layer["visible"].get() for layer in self.layers):
             cx,cy = self.map.winfo_width()/2,self.map.winfo_height()/2
             title = "Połącz z siatkami H3" if not self.layers else "Wybierz rozdzielczość H3"
@@ -899,6 +971,7 @@ class GISApp(MapTools, tk.Tk):
                 key = (layer["key"], z, x, y, 0 if layer.get("ortho") else self.style_revision)
                 self.visible_keys.add(key)
                 if key in self.cache:
+                    # setdefault() pobiera lub tworzy klucz; pop() usuwa i zwraca wskazany element.
                     image = self.cache.pop(key)
                     self.cache[key] = image
                     photo = ImageTk.PhotoImage(image,master=self)
@@ -909,15 +982,19 @@ class GISApp(MapTools, tk.Tk):
                       and not (self.logout_pending and "settings" in layer)):
                     wanted.append((abs(px-self.map.winfo_width()/2)+abs(py-self.map.winfo_height()/2),
                                    layer,key,z,x,y))
+        # sorted() tworzy posortowaną listę; sort() zmienia listę w miejscu; reversed() odwraca kolejność iteracji.
         wanted.sort(key=lambda item:item[0])
         # Kolejka nie rośnie przy szybkim zoomie. Maksymalnie trzy aktywne kafelki.
         for _, layer, key, z, x, y in wanted:
             if len(self.pending) >= 3:
                 break
+            # any() zwraca True, gdy co najmniej jeden warunek jest prawdziwy; all() wymaga wszystkich.
             if layer.get("ortho") and any(pending[0] == "ortho" for pending in self.pending):
                 continue
             self.pending.add(key)
+            # submit() zleca zadanie i zwraca Future; add_done_callback() rejestruje reakcję, result() pobiera wynik lub wyjątek.
             future = self.pool.submit(fetch_tile,dict(layer),z,x,y)
+            # lambda f,k=key zapamiętuje aktualny klucz kafelka w argumencie domyślnym, aby późniejsze wywołanie użyło właściwego klucza.
             future.add_done_callback(lambda f,k=key:self.tile_done(k,f))
         self.draw_selected_hexagon()
         self.draw_overlays()
@@ -949,6 +1026,7 @@ class GISApp(MapTools, tk.Tk):
                             self.trim_tile_cache()
                     changed = True
                     continue
+                # any() zwraca True, gdy co najmniej jeden warunek jest prawdziwy; all() wymaga wszystkich.
                 if not any(l["key"]==key[0] for l in self.layers):
                     changed = True
                     continue
@@ -1029,6 +1107,9 @@ class GISApp(MapTools, tk.Tk):
         merc_y=HALF_WORLD-(self.center[1]+(y-self.map.winfo_height()/2)/size)*WORLD
 
         def work():
+            # ST_Transform() przelicza współrzędne geometrii do docelowego układu SRID.
+            # ST_Area() oblicza pole w jednostkach układu geometrii, ST_SRID() zwraca identyfikator układu.
+            # ST_MakePoint() tworzy punkt, ST_SetSRID() nadaje oznaczenie układu bez transformacji, ST_Intersects() sprawdza przecięcie.
             query=sql.SQL("""
                 SELECT {id}::text, {value},
                        ST_AsGeoJSON(ST_Transform({geom},3857)), {coverage}
@@ -1062,6 +1143,8 @@ class GISApp(MapTools, tk.Tk):
                 value,coverage=preview_value(layer,h3id,value,coverage)
                 low_threshold=layer.get("low_threshold",0.1)
                 record=(layer.get("preview") or {}).get(str(h3id))
+                # json.loads() zamienia tekst JSON na obiekt Pythona, dumps() wykonuje odwrotną operację.
+                # Shapely shape() tworzy geometrię z mapowania GeoJSON, mapping() odwrotnie, make_valid() naprawia niepoprawną geometrię.
                 self.selected_hexagon = {
                     "layer_key": layer["key"],
                     "geometry": shape(json.loads(geojson)) if geojson else None,
@@ -1072,10 +1155,13 @@ class GISApp(MapTools, tk.Tk):
                 else:
                     try:
                         numeric=float(value)
+                        # math.isfinite() odrzuca NaN i nieskończoność; isclose() porównuje liczby z tolerancją.
                         score=(f"{numeric:+.4f}" if math.isfinite(numeric) and -1<=numeric<=1
                                else "Nieprawidłowa wartość poza zakresem")
                     except (ValueError,TypeError):
                         score="Nieprawidłowa wartość"
+                # join() skleja napisy z kolekcji, wstawiając między nie separator.
+                # lower()/upper() zmieniają wielkość liter; casefold() służy do porównań niezależnych od wielkości liter.
                 self.cell_info.set(
                     f"Siatka: {layer['table'].upper()}\n"
                     f"ID H3: {h3id}\n"
@@ -1212,6 +1298,7 @@ class GISApp(MapTools, tk.Tk):
 
 # Punkt wejścia programu: obsługa argumentów i uruchomienie głównego okna aplikacji.
 def main():
+    # argparse definiuje opcje wiersza poleceń; parse_args() zamienia podane argumenty na obiekt z wartościami.
     parser = argparse.ArgumentParser(description="PSIP Map — przeglądarka PostGIS")
     parser.add_argument("--write-icon",metavar="PATH",help="Zapisz ikonę ICO bez otwierania GUI")
     parser.add_argument("--smoke-test",action="store_true",help="Sprawdź inicjalizację okna bez połączenia z bazą")
@@ -1223,6 +1310,7 @@ def main():
         raise SystemExit(verify(sys.modules[__name__], FilePath(args.verify_project)))
     if args.write_icon:
         target = FilePath(args.write_icon)
+        # mkdir() tworzy katalog; parents=True tworzy katalogi nadrzędne, exist_ok=True toleruje istniejący katalog.
         target.parent.mkdir(parents=True,exist_ok=True)
         application_icon().save(target,format="ICO",sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
         return

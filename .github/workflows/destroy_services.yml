@@ -32,6 +32,7 @@ jobs:
   destroy-db:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
+    # Warunek if przepuszcza zadanie wyłącznie po wpisaniu dokładnego tekstu potwierdzenia.
     if: ${{ inputs.confirmation == 'USUN' }}
 
     environment:
@@ -53,6 +54,7 @@ jobs:
           ENVIRONMENT: ${{ inputs.target_environment }}
         run: |
           set -euo pipefail
+          # down --volumes usuwa kontenery i wolumeny projektu; w przeciwieństwie do stop usuwa także dane.
           docker compose -f docker-compose-remote.yml -p "remote-db-$ENVIRONMENT" down --volumes
 
       - name: Show remaining containers

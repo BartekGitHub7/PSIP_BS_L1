@@ -8,9 +8,11 @@ DECLARE t text;
 BEGIN
     -- Dodanie kolumny i właściwego ograniczenia zakresu we wszystkich trzech tabelach.
     FOREACH t IN ARRAY ARRAY['h3_r6','h3_r7','h3_r8'] LOOP
+        -- to_regclass() zwraca identyfikator tabeli lub NULL; format(%I) cytuje nazwę.
         IF to_regclass(format('grid.%I',t)) IS NULL THEN
             RAISE EXCEPTION 'Brak tabeli grid.%',t;
         END IF;
+        -- EXECUTE format() wykonuje SQL z nazwą tabeli określaną w pętli.
         EXECUTE format(
             'ALTER TABLE grid.%I ADD COLUMN IF NOT EXISTS przejezdnosc double precision',t
         );
@@ -20,6 +22,7 @@ BEGIN
             'ALTER TABLE grid.%I DROP CONSTRAINT IF EXISTS przejezdnosc_range_0_1',t
         );
 
+        -- NOT EXISTS sprawdza brak pasującego rekordu w katalogu ograniczeń pg_constraint.
         IF NOT EXISTS (
             SELECT 1 FROM pg_constraint
             WHERE conrelid=to_regclass(format('grid.%I',t))
@@ -41,6 +44,7 @@ END $$;
 COMMIT;
 
 -- Kontrola liczby komórek i liczby zapisanych wyników po migracji.
+-- COUNT(*) liczy wszystkie wiersze, COUNT(przejezdnosc) pomija wartości NULL.
 SELECT 'h3_r6' AS siatka,count(*) AS komorki,count(przejezdnosc) AS z_wynikiem FROM grid.h3_r6
 UNION ALL SELECT 'h3_r7',count(*),count(przejezdnosc) FROM grid.h3_r7
 UNION ALL SELECT 'h3_r8',count(*),count(przejezdnosc) FROM grid.h3_r8;

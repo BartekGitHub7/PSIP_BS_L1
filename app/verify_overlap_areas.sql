@@ -2,6 +2,7 @@
 -- Oczekiwany wynik po udanej naprawie: 0 w kolumnach przekroczen.
 -- Budowa granicy i wspólnego zestawu rekordów z trzech siatek w celu porównania powierzchni.
 WITH powiat AS (
+    -- ST_MakeValid naprawia, ST_Collect grupuje, ST_UnaryUnion scala geometrie.
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) AS geom
     FROM public.powiat
 ),
@@ -20,6 +21,7 @@ komorki AS (
     FROM grid.h3_r8
 ),
 pola AS (
+    -- ST_Intersection wyznacza wspólny fragment, ST_CollectionExtract(...,3) zachowuje poligony, ST_Area oblicza powierzchnię.
     SELECT k.siatka, k.h3_id, k.adja_m2, k.adms_m2,
            ST_Area(ST_CollectionExtract(
                ST_Intersection(k.geom, p.geom), 3
@@ -27,6 +29,7 @@ pola AS (
     FROM komorki k CROSS JOIN powiat p
 )
 -- Podsumowanie liczby przekroczeń i pozostałych miar kontrolnych według rozdzielczości.
+-- COUNT(*) FILTER (WHERE ...) liczy wyłącznie rekordy spełniające wskazany warunek.
 SELECT siatka,
        count(*) AS liczba_heksagonow,
        count(*) FILTER (

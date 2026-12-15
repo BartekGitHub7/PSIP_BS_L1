@@ -5,11 +5,14 @@
 -- UWAGA: moze obciazyc lokalny PostGIS (odczyt geometrii 68 warstw).
 
 -- Powierzchnia odniesienia: obliczamy tylko część każdej komórki położoną w powiecie.
+-- CREATE TEMP TABLE tworzy tabelę sesyjną. WITH (CTE) definiuje wynik pośredni używany w następnym zapytaniu.
 CREATE TEMP TABLE audit_h3_cell_limits AS
 WITH powiat AS (
+    -- ST_MakeValid naprawia, ST_Collect grupuje geometrie, ST_UnaryUnion scala je w jedną geometrię bez wielokrotnego pokrycia.
     SELECT ST_UnaryUnion(ST_Collect(ST_MakeValid(geom))) AS geom
     FROM public.powiat
 )
+-- ST_Intersection przecina geometrie, ST_CollectionExtract(...,3) wybiera poligony, ST_Area oblicza ich pole.
 SELECT 'h3_r6'::text AS siatka, g.h3_id::text AS h3_id,
        ST_Area(ST_CollectionExtract(ST_Intersection(g.geom,p.geom),3)) AS limit_m2
 FROM grid.h3_r6 g CROSS JOIN powiat p
@@ -61,6 +64,7 @@ BEGIN
     INTO powiat_geom
     FROM public.powiat;
 
+    -- ST_IsEmpty sprawdza, czy geometria nie zawiera żadnych punktów.
     IF powiat_geom IS NULL OR ST_IsEmpty(powiat_geom) THEN
         RAISE EXCEPTION 'Nieprawidlowa lub pusta geometria public.powiat';
     END IF;
@@ -74,12 +78,14 @@ BEGIN
           AND f_table_name ~ '^ot_[a-z0-9]+_[alp]$'
         ORDER BY f_table_name
     LOOP
+        -- right(...,2) pobiera sufiks z dwóch ostatnich znaków nazwy warstwy.
         IF right(source_layer.table_name,2) = '_a' THEN
             target_col := source_layer.table_name || '_area_m2';
             metric_type := 'powierzchnia';
 
             IF source_layer.table_name IN ('ot_adja_a','ot_adms_a') THEN
                 -- To powierzchnia unii poligonow, zgodnie z naprawiona agregacja.
+                -- format() składa SQL z argumentów; EXECUTE wykonuje je dynamicznie. COALESCE pozwala zastąpić brak wyniku zerem.
                 EXECUTE format(
                     'SELECT COALESCE(ST_Area(ST_UnaryUnion(ST_Collect(
                         ST_CollectionExtract(ST_Intersection(b.geom,$1),3)
@@ -107,6 +113,7 @@ BEGIN
             -- oryginalnej dlugosci. Na 8 poprawnych geometriach
             -- ST_Within = TRUE, ale ST_Intersection zwracal EMPTY,
             -- sztucznie zanizajac wartosc kontrolna.
+            -- ST_Covers obejmuje również granicę; ST_Length liczy długość, ST_Intersection zwraca część wspólną.
             EXECUTE format(
                 'SELECT COALESCE(SUM(
                      CASE WHEN ST_Covers($1,b.geom)
@@ -143,6 +150,7 @@ BEGIN
                 RAISE EXCEPTION 'Brak kolumny grid.%.%',grid_name,target_col;
             END IF;
 
+            -- COUNT liczy rekordy; SUM agreguje wartości; funkcja ABS zwraca wartość bezwzględną odchylenia.
             EXECUTE format(
                 'SELECT COALESCE(SUM(g.%1$I),0),
                         count(*) FILTER (WHERE g.%1$I IS NULL),
@@ -193,6 +201,7 @@ END
 $$;
 
 -- PODSUMOWANIE: dla 68 warstw powinno byc po 68 wierszy i 0 problemow.
+-- GROUP BY łączy rekordy w grupy, a funkcje agregujące zwracają wartości dla każdej grupy.
 SELECT siatka,
        count(*) AS sprawdzone_kolumny,
        count(*) FILTER (WHERE wynik='OK') AS poprawne,

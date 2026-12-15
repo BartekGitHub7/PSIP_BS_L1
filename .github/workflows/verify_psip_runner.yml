@@ -22,6 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 1
+      # matrix definiuje warianty uruchomienia zadania; max-parallel: 1 wykonuje je pojedynczo.
       matrix:
         include:
           - target: env-test
@@ -45,16 +46,21 @@ jobs:
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
         run: |
+          # Bash kończy działanie w razie błędu, braku zmiennej lub błędu dowolnej części potoku.
           set -euo pipefail
           project="remote-db-$TARGET"
           container="$project-postgis-1"
+          # test porównuje wartości, a jego niezerowy kod kończy skrypt przy ustawionym -e.
           test "$POSTGRES_PORT" = "$EXPECTED_PORT"
           docker compose -f docker-compose-remote.yml -p "$project" config --quiet
           docker image inspect psip_bs_l1-postgis:latest --format 'PostGIS image available'
           test "$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")" = "$project"
+          # grep -Eq sprawdza dopasowanie regex bez wypisywania wyniku; $ na końcu wzorca oznacza koniec wiersza.
           docker port "$container" 5432/tcp | grep -Eq ":$EXPECTED_PORT$"
           export PGPASSWORD="$POSTGRES_PASSWORD"
+          # PGOPTIONS przekazuje opcje sesji klientowi PostgreSQL: tylko odczyt i limit czasu zapytania.
           export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=5000'
+          # $(...) podstawia wynik polecenia. psql -w nie pyta o hasło, -X pomija konfigurację użytkownika, -A i -t upraszczają wynik; ON_ERROR_STOP przerywa po błędzie SQL.
           test "$(docker exec -e PGPASSWORD -e PGOPTIONS "$container" psql -w -XAt -h 127.0.0.1 \
             -d "$POSTGRES_DB" -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 \
             -c "SELECT current_setting('transaction_read_only') = 'on' AND postgis_lib_version() <> '' AND to_regclass('grid.h3_r8') IS NOT NULL")" = t
